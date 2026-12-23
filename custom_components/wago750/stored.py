@@ -60,6 +60,8 @@ def find_subentry(
 
 def find_item(hub: Hub, subentry: ConfigSubentry) -> Group | Scene | None:
     """Return the group or the scene of a subentry, None if the module is gone."""
+    if subentry.subentry_type not in (SUBENTRY_GROUP, SUBENTRY_SCENE):
+        return None
     for module, dali in dali_modules(hub):
         if module.index == subentry.data[CONF_MODULE]:
             is_group = subentry.subentry_type == SUBENTRY_GROUP

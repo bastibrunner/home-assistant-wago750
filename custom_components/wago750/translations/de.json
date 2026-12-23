@@ -211,12 +211,106 @@
         "module_missing": "Das DALI-Modul gibt es nicht mehr",
         "reconfigure_successful": "Die Änderung wurde gespeichert"
       }
+    },
+    "reading": {
+      "entry_type": "Messwert",
+      "initiate_flow": {
+        "user": "Messwert hinzufügen",
+        "reconfigure": "Messwert ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Messwert hinzufügen",
+          "description": "Gibt einem analogen Eingang oder einem Zähler Namen, Einheit und Umrechnung. An der Steuerung wird nichts geändert.",
+          "data": {
+            "name": "Name",
+            "channel": "Kanal",
+            "quantity": "Größe",
+            "signal": "Signal"
+          },
+          "data_description": {
+            "channel": "Position des Moduls (Typ): Kanal, gezählt wie in der Bibliothek."
+          }
+        },
+        "reconfigure": {
+          "title": "Messwert ändern",
+          "description": "Gibt einem analogen Eingang oder einem Zähler Namen, Einheit und Umrechnung. An der Steuerung wird nichts geändert.",
+          "data": {
+            "name": "Name",
+            "channel": "Kanal",
+            "quantity": "Größe",
+            "signal": "Signal"
+          },
+          "data_description": {
+            "channel": "Position des Moduls (Typ): Kanal, gezählt wie in der Bibliothek."
+          }
+        },
+        "step": {
+          "title": "Wert pro Schritt",
+          "description": "Das Modul meldet gerade {raw}. Einheit: {unit}",
+          "data": {
+            "factor": "Wert pro Schritt oder Impuls"
+          },
+          "data_description": {
+            "factor": "Zum Beispiel 0,01, wenn 2150 für 21,50 °C steht, oder 10, wenn jeder Impuls 10 Liter bedeutet. Negativ bei einem Zähler, der rückwärts läuft."
+          }
+        },
+        "range": {
+          "title": "Messbereich",
+          "description": "Das Modul meldet gerade {raw}, das obere Ende ist 32760. Einheit: {unit}",
+          "data": {
+            "low": "Wert am unteren Ende",
+            "high": "Wert am oberen Ende"
+          },
+          "data_description": {
+            "low": "Bei 0 V, 0 mA oder 4 mA",
+            "high": "Bei 10 V oder 20 mA"
+          }
+        }
+      },
+      "error": {
+        "no_name": "Bitte einen Namen eingeben",
+        "needs_counter": "Diese Größe braucht ein Zählermodul",
+        "no_counter": "Ein Zähler kann nur Wasser, Gas, Energie oder Sonstiges messen",
+        "counter_signal": "Zähler brauchen einen festen Wert pro Impuls",
+        "zero": "Der Wert darf nicht 0 sein",
+        "same": "Beide Werte sind gleich"
+      },
+      "abort": {
+        "not_loaded": "Die Steuerung muss verbunden sein",
+        "no_channel": "Es gibt keinen freien analogen Eingang oder Zähler",
+        "reconfigure_successful": "Die Änderung wurde gespeichert"
+      }
     }
   },
   "issues": {
     "not_stored": {
       "title": "{name} ist nicht in den Lampen gespeichert",
       "description": "Die Lampen kennen {name} nicht mehr. Vielleicht hat ein anderes Programm den Eintrag gelöscht. In der Integration WAGO 750 neu konfigurieren, um ihn wieder zu speichern, oder dort löschen."
+    }
+  },
+  "selector": {
+    "quantity": {
+      "options": {
+        "temperature": "Temperatur (°C)",
+        "humidity": "Luftfeuchtigkeit (%)",
+        "current": "Strom (A)",
+        "voltage": "Spannung (V)",
+        "power": "Leistung (W)",
+        "pressure": "Druck (bar)",
+        "illuminance": "Beleuchtungsstärke (lx)",
+        "water": "Wasser (L)",
+        "gas": "Gas (m³)",
+        "energy": "Energie (kWh)",
+        "other": "Sonstiges, ohne Einheit"
+      }
+    },
+    "signal": {
+      "options": {
+        "step": "Fester Wert pro Schritt oder Impuls (Temperaturmodule, Zähler)",
+        "full": "Ganzer Bereich des Moduls, zum Beispiel 0–10 V oder 0–20 mA",
+        "live_zero": "4–20 mA an einem Modul für 0–20 mA"
+      }
     }
   }
 }

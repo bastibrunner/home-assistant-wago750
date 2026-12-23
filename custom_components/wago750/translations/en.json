@@ -211,12 +211,106 @@
         "module_missing": "The DALI module does not exist any more",
         "reconfigure_successful": "The change was stored"
       }
+    },
+    "reading": {
+      "entry_type": "Reading",
+      "initiate_flow": {
+        "user": "Add reading",
+        "reconfigure": "Change reading"
+      },
+      "step": {
+        "user": {
+          "title": "Add reading",
+          "description": "Gives an analog input or a counter a name, a unit and the right scale. Nothing is written to the coupler.",
+          "data": {
+            "name": "Name",
+            "channel": "Channel",
+            "quantity": "Quantity",
+            "signal": "Signal"
+          },
+          "data_description": {
+            "channel": "Position of the module (type): channel, both counted as in the library."
+          }
+        },
+        "reconfigure": {
+          "title": "Change reading",
+          "description": "Gives an analog input or a counter a name, a unit and the right scale. Nothing is written to the coupler.",
+          "data": {
+            "name": "Name",
+            "channel": "Channel",
+            "quantity": "Quantity",
+            "signal": "Signal"
+          },
+          "data_description": {
+            "channel": "Position of the module (type): channel, both counted as in the library."
+          }
+        },
+        "step": {
+          "title": "Amount per step",
+          "description": "The module currently reports {raw}. Unit: {unit}",
+          "data": {
+            "factor": "Amount per digit or pulse"
+          },
+          "data_description": {
+            "factor": "For example 0.01 if 2150 means 21.50 °C, or 10 if every pulse means 10 litres. Negative for a counter that runs backwards."
+          }
+        },
+        "range": {
+          "title": "Range",
+          "description": "The module currently reports {raw}; 32760 is the upper end. Unit: {unit}",
+          "data": {
+            "low": "Value at the lower end",
+            "high": "Value at the upper end"
+          },
+          "data_description": {
+            "low": "At 0 V, 0 mA or 4 mA",
+            "high": "At 10 V or 20 mA"
+          }
+        }
+      },
+      "error": {
+        "no_name": "Enter a name",
+        "needs_counter": "This quantity needs a counter module",
+        "no_counter": "A counter can only measure water, gas, energy or something else",
+        "counter_signal": "Counters need a fixed amount per pulse",
+        "zero": "The amount must not be 0",
+        "same": "Both values are the same"
+      },
+      "abort": {
+        "not_loaded": "The coupler has to be connected",
+        "no_channel": "There is no free analog input or counter",
+        "reconfigure_successful": "The change was stored"
+      }
     }
   },
   "issues": {
     "not_stored": {
       "title": "{name} is not stored in the lamps",
       "description": "The lamps do not know {name} any more. Another program may have deleted it. Reconfigure it in the WAGO 750 integration to store it again, or delete it there."
+    }
+  },
+  "selector": {
+    "quantity": {
+      "options": {
+        "temperature": "Temperature (°C)",
+        "humidity": "Humidity (%)",
+        "current": "Current (A)",
+        "voltage": "Voltage (V)",
+        "power": "Power (W)",
+        "pressure": "Pressure (bar)",
+        "illuminance": "Illuminance (lx)",
+        "water": "Water (L)",
+        "gas": "Gas (m³)",
+        "energy": "Energy (kWh)",
+        "other": "Other, without unit"
+      }
+    },
+    "signal": {
+      "options": {
+        "step": "Fixed amount per digit or pulse (temperature modules, counters)",
+        "full": "Whole range of the module, such as 0–10 V or 0–20 mA",
+        "live_zero": "4–20 mA at a module for 0–20 mA"
+      }
     }
   }
 }

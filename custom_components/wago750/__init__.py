@@ -16,6 +16,7 @@ from homeassistant.helpers import (
 from .const import CONF_DALI, CONF_MODULES, DOMAIN, SUBENTRY_GROUP
 from .entity import dali_modules, device_identifiers
 from .hub import WagoConfigEntry, create_hub, describe_modules
+from .readings import find_reading
 from .stored import CONF_MODULE, async_clear, check_subentries
 
 PLATFORMS = [
@@ -151,7 +152,7 @@ def _register_devices(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
 
 
 def _remove_replaced_entities(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
-    """Remove the binary sensor of an input that is a button now, and the other way round."""
+    """Remove entities whose channel is shown in another way now."""
     registry = er.async_get(hass)
     for channel in entry.runtime_data.channels:
         if isinstance(channel, DigitalInput):
@@ -163,3 +164,12 @@ def _remove_replaced_entities(hass: HomeAssistant, entry: WagoConfigEntry) -> No
             unique_id = f"{entry.entry_id}_{channel.id}"
             if entity_id := registry.async_get_entity_id(old, DOMAIN, unique_id):
                 registry.async_remove(entity_id)
+    # The raw value of a channel is not shown in addition to its reading
+    for module in entry.runtime_data.modules:
+        for channel in module.channels:
+            if find_reading(entry, module, channel) is not None:
+                unique_id = f"{entry.entry_id}_{channel.id}"
+                if entity_id := registry.async_get_entity_id(
+                    Platform.SENSOR, DOMAIN, unique_id
+                ):
+                    registry.async_remove(entity_id)

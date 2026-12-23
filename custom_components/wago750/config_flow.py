@@ -29,10 +29,12 @@ from .const import (
     CONF_MODULES,
     DOMAIN,
     SUBENTRY_GROUP,
+    SUBENTRY_READING,
     SUBENTRY_SCENE,
 )
 from .entity import channels_of
 from .hub import WagoConfigEntry, async_read_modules, input_key
+from .readings import ReadingFlow
 from .stored import GroupFlow, SceneFlow
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,7 +66,11 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
         cls, config_entry: WagoConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
         """Return what can be added to a coupler."""
-        return {SUBENTRY_GROUP: GroupFlow, SUBENTRY_SCENE: SceneFlow}
+        return {
+            SUBENTRY_READING: ReadingFlow,
+            SUBENTRY_GROUP: GroupFlow,
+            SUBENTRY_SCENE: SceneFlow,
+        }
 
     @override
     async def async_step_user(

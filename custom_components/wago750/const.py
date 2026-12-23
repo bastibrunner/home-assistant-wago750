@@ -9,6 +9,7 @@ CONF_DALI: Final = "dali"
 CONF_MODULES: Final = "modules"
 
 SUBENTRY_GROUP: Final = "group"
+SUBENTRY_READING: Final = "reading"
 SUBENTRY_SCENE: Final = "scene"
 
 # Milliseconds; buttons need 100 ms or less

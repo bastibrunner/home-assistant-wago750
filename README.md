@@ -6,13 +6,26 @@ Integration für WAGO-Feldbuskoppler der Serie 750 über Modbus TCP. Sie nutzt d
 | ------------------------ | -------------------------------------------------------------- |
 | Digitale Eingänge        | Binärsensor oder, in den Optionen ausgewählt, Taster-Ereignis  |
 | Digitale Ausgänge        | Schalter                                                       |
-| Analoge Eingänge, Zähler | Sensor mit dem Rohwert des Moduls                              |
+| Analoge Eingänge, Zähler | Messwert mit Einheit oder, solange keiner angelegt ist, Rohwert |
 | Analoge Ausgänge         | Zahl mit dem Rohwert des Moduls                                |
 | DALI (750-641)           | Lampen, vorhandene Gruppen und Szenen, Ausfälle                |
 
 **DALI ist zunächst aus.** Auch das Lesen sendet Befehle an die Lampen, und nur ein Programm darf das Modul steuern. Erst in den Optionen einschalten, wenn OpenHAB kein DALI mehr benutzt.
 
 Entitäten werden anhand der Position ihres Moduls erkannt. Haben sich die Module geändert, startet die Integration nicht, bis das unter „Neu konfigurieren“ bestätigt ist.
+
+## Messwerte
+
+Mit „Messwert hinzufügen“ bekommt ein analoger Eingang oder ein Zähler Namen, Einheit und Umrechnung. Der Messwert ersetzt den Rohwert, und an der Steuerung wird nichts geändert.
+
+| Anschluss                                   | Signal              | Angaben                                    |
+| ------------------------------------------- | ------------------- | ------------------------------------------ |
+| Temperaturmodul 750-451, 750-460            | fester Wert         | 0,01 oder 0,1 °C, je nach Einstellung      |
+| Fühler mit 0–10 V an 750-459                | ganzer Bereich      | Werte bei 0 V und 10 V, z. B. 0 und 50 °C  |
+| Stromwandler mit 4–20 mA an 750-453         | 4–20 mA             | Werte bei 4 mA und 20 mA, z. B. 0 und 80 A |
+| Zähler 750-404                              | fester Wert         | Menge pro Impuls, negativ bei Rückwärtslauf |
+
+Der Dialog zeigt den aktuellen Rohwert des Moduls, damit sich die Umrechnung prüfen lässt. Bei 4–20 mA gilt ein Wert unter 3,6 mA als Drahtbruch, der Messwert ist dann unbekannt.
 
 ## Gruppen und Szenen
 
@@ -23,11 +36,13 @@ Ist DALI eingeschaltet, gibt es im Menü der Integration „Gruppe hinzufügen�
 - **Schon vorhandene** Gruppen und Szenen erscheinen mit ihrer Nummer am DALI-Modul. Sie lassen sich benutzen und umbenennen, aber nicht über das Menü ändern oder löschen.
 - Kennen die Lampen einen Eintrag nicht mehr, erscheint ein Hinweis unter „Reparaturen“.
 
-Nach jedem Hinzufügen, Umbenennen oder Löschen verbindet sich die Integration neu. Ihre Geräte sind dann kurz nicht verfügbar.
+Nach jedem Hinzufügen, Umbenennen oder Löschen, auch von Messwerten, verbindet sich die Integration neu. Ihre Geräte sind dann kurz nicht verfügbar.
 
 ## Noch offen
 
-- Einheiten und Umrechnung für analoge Werte und Zähler, Zähler mit Vorzeichen oder setzen
+- Analoge Ausgänge als dimmbares Licht
+- Impulse an digitalen Eingängen zählen, zum Beispiel vom Gaszähler
+- Zählerstände setzen
 - Aktionen: Lampe blinken lassen, neue Lampen suchen, Dimmzeit
 - Test an der echten Anlage
 - Version 0.3.0 der Bibliothek veröffentlichen; bis dahin funktioniert nur der Entwicklungsaufbau unten
