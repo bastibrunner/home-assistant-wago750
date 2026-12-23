@@ -26,6 +26,8 @@ from homeassistant.helpers.selector import (
 from .const import (
     CONF_BUTTONS,
     CONF_DALI,
+    CONF_IMMEDIATE,
+    CONF_INVERTED,
     CONF_MODULES,
     DOMAIN,
     SUBENTRY_DIMMER,
@@ -140,7 +142,7 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class WagoOptionsFlow(OptionsFlow):
-    """Choose the buttons and allow DALI."""
+    """Choose and adjust the inputs and allow DALI."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -149,8 +151,11 @@ class WagoOptionsFlow(OptionsFlow):
         entry: WagoConfigEntry = self.config_entry
         if entry.state is not ConfigEntryState.LOADED:
             return self.async_abort(reason="not_loaded")
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            if set(user_input[CONF_IMMEDIATE]) <= set(user_input[CONF_BUTTONS]):
+                return self.async_create_entry(data=user_input)
+            errors[CONF_IMMEDIATE] = "no_button"
         inputs = [
             SelectOptionDict(
                 value=input_key(module, channel),
@@ -158,19 +163,23 @@ class WagoOptionsFlow(OptionsFlow):
             )
             for module, channel in channels_of(entry.runtime_data, DigitalInput)
         ]
+        choice = SelectSelector(
+            SelectSelectorConfig(
+                options=inputs, multiple=True, mode=SelectSelectorMode.DROPDOWN
+            )
+        )
         schema = probatio.Schema(
             {
-                probatio.Required(CONF_BUTTONS, default=[]): SelectSelector(
-                    SelectSelectorConfig(
-                        options=inputs,
-                        multiple=True,
-                        mode=SelectSelectorMode.DROPDOWN,
-                    )
-                ),
+                probatio.Required(CONF_BUTTONS, default=[]): choice,
+                probatio.Required(CONF_IMMEDIATE, default=[]): choice,
+                probatio.Required(CONF_INVERTED, default=[]): choice,
                 probatio.Required(CONF_DALI, default=False): BooleanSelector(),
             }
         )
         return self.async_show_form(
             step_id="init",
-            data_schema=self.add_suggested_values_to_schema(schema, entry.options),
+            data_schema=self.add_suggested_values_to_schema(
+                schema, user_input or entry.options
+            ),
+            errors=errors,
         )

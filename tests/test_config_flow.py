@@ -2,7 +2,13 @@
 
 from core.simulator import DI4, WagoSimulator
 
-from custom_components.wago750.const import CONF_BUTTONS, CONF_DALI, DOMAIN
+from custom_components.wago750.const import (
+    CONF_BUTTONS,
+    CONF_DALI,
+    CONF_IMMEDIATE,
+    CONF_INVERTED,
+    DOMAIN,
+)
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -49,7 +55,18 @@ async def test_options(hass: HomeAssistant, set_up: SetUp) -> None:
 
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     flow = await hass.config_entries.options.async_configure(
-        flow["flow_id"], {CONF_BUTTONS: ["1:2"], CONF_DALI: False}
+        flow["flow_id"],
+        {CONF_BUTTONS: ["1:2"], CONF_IMMEDIATE: ["1:3"], CONF_DALI: False},
+    )
+    assert flow["errors"] == {CONF_IMMEDIATE: "no_button"}
+    flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"],
+        {
+            CONF_BUTTONS: ["1:2"],
+            CONF_IMMEDIATE: ["1:2"],
+            CONF_INVERTED: ["1:3"],
+            CONF_DALI: False,
+        },
     )
     assert flow["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()

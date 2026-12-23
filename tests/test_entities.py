@@ -107,6 +107,32 @@ async def test_button(hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp) ->
     await wait_for(lambda: state(hass, button) == pressed.state)
 
 
+async def test_adjusted_inputs(
+    hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp
+) -> None:
+    """Inverted inputs, and a button that does not wait for a second press."""
+    plc.discrete[1] = True
+    options = {"immediate": ["1:1"], "inverted": ["1:1", "1:3"]}
+    await set_up(buttons=["1:1", "1:2"], options=options)
+    contact = entity(hass, "binary_sensor", "1_di_3_digital_in")
+    assert state(hass, contact) == "on"
+    plc.discrete[3] = True
+    await wait_for(lambda: state(hass, contact) == "off")
+
+    button, other = (entity(hass, "event", f"1_di_{i}_digital_in") for i in (1, 2))
+    assert "double_tap" not in hass.states.get(button).attributes["event_types"]
+    assert "double_tap" in hass.states.get(other).attributes["event_types"]
+    await asyncio.sleep(1)
+    assert state(hass, button) == "unknown", "at rest the button is not pressed"
+    plc.discrete[1] = False
+    await asyncio.sleep(0.15)
+    plc.discrete[1] = True
+    async with asyncio.timeout(0.3):  # less than the time for a double tap
+        while state(hass, button) == "unknown":
+            await asyncio.sleep(0.01)
+    assert hass.states.get(button).attributes["event_type"] == "pressed"
+
+
 async def test_dali_needs_consent(
     hass: HomeAssistant, dali: DaliModule, plc: WagoSimulator, set_up: SetUp
 ) -> None:

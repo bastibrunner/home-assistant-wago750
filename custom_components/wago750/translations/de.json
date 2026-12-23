@@ -42,13 +42,20 @@
         "title": "Optionen",
         "data": {
           "buttons": "Eingänge mit Tastern",
+          "immediate": "Taster ohne Doppeldruck",
+          "inverted": "Umgekehrte Eingänge",
           "dali": "DALI steuern"
         },
         "data_description": {
           "buttons": "Position des Moduls (Typ): Eingang, gezählt wie in der Bibliothek. Diese Eingänge melden Tastendrücke statt an und aus.",
+          "immediate": "Diese Taster melden einen kurzen Druck sofort beim Loslassen, statt eine halbe Sekunde auf einen zweiten zu warten. Doppelt drücken erkennen sie dafür nicht. Sie müssen auch oben ausgewählt sein.",
+          "inverted": "Für Kontakte, die beim Drücken öffnen: An und aus sind vertauscht. Gilt für Taster und für einfache Eingänge.",
           "dali": "Nur einschalten, wenn kein anderes Programm wie OpenHAB das DALI-Modul benutzt. Auch das Lesen sendet Befehle an die Lampen."
         }
       }
+    },
+    "error": {
+      "no_button": "Nur Eingänge auswählen, die auch als Taster ausgewählt sind"
     },
     "abort": {
       "not_loaded": "Zum Ändern der Optionen muss die Steuerung verbunden sein"

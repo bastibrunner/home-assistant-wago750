@@ -42,7 +42,9 @@ Die Vorlage [taster_licht.yaml](blueprints/automation/wago750/taster_licht.yaml)
 2. In den Optionen der Integration die Eingänge als Taster auswählen.
 3. Unter „Einstellungen → Automatisierungen & Szenen → Blueprints“ eine Automatisierung daraus erstellen und Taster und Licht auswählen.
 
-Ein kurzer Druck wirkt erst nach etwa einer halben Sekunde, weil so lange auf einen zweiten Druck gewartet wird.
+Ein kurzer Druck wirkt erst nach etwa einer halben Sekunde, weil so lange auf einen zweiten Druck gewartet wird. Für Taster, die in den Optionen unter „Taster ohne Doppeldruck“ ausgewählt sind, entfällt das Warten.
+
+Meldet ein Taster beim Loslassen ein Halten, öffnet sein Kontakt beim Drücken. Dann den Eingang in den Optionen unter „Umgekehrte Eingänge“ auswählen.
 
 ## Gruppen und Szenen
 

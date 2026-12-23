@@ -77,7 +77,11 @@ async def set_up(hass: HomeAssistant, plc: WagoSimulator) -> AsyncGenerator[SetU
     entries = []
 
     async def add(
-        *, buttons: list[str] | None = None, dali: bool = False, **data: Any
+        *,
+        buttons: list[str] | None = None,
+        dali: bool = False,
+        options: dict[str, Any] | None = None,
+        **data: Any,
     ) -> MockConfigEntry:
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -89,7 +93,7 @@ async def set_up(hass: HomeAssistant, plc: WagoSimulator) -> AsyncGenerator[SetU
                 CONF_MODULES: STORED_MODULES,
                 **data,
             },
-            options={CONF_BUTTONS: buttons or [], CONF_DALI: dali},
+            options={CONF_BUTTONS: buttons or [], CONF_DALI: dali, **(options or {})},
         )
         entry.add_to_hass(hass)
         entries.append(entry)

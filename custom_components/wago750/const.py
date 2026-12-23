@@ -7,6 +7,8 @@ DOMAIN: Final = "wago750"
 CONF_BUTTONS: Final = "buttons"
 CONF_CHANNEL: Final = "channel"
 CONF_DALI: Final = "dali"
+CONF_IMMEDIATE: Final = "immediate"
+CONF_INVERTED: Final = "inverted"
 CONF_MODULES: Final = "modules"
 
 SUBENTRY_DIMMER: Final = "dimmer"

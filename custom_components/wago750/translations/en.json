@@ -42,13 +42,20 @@
         "title": "Options",
         "data": {
           "buttons": "Inputs with buttons",
+          "immediate": "Buttons without double tap",
+          "inverted": "Inverted inputs",
           "dali": "Control DALI"
         },
         "data_description": {
           "buttons": "Position of the module (type): input, both counted as in the library. These inputs report gestures instead of on and off.",
+          "immediate": "These buttons report a short press as soon as they are released, instead of waiting half a second for a second one. In return, they do not recognize double taps. They have to be selected above as well.",
+          "inverted": "For contacts that open when pressed: on and off are swapped. Applies to buttons and to simple inputs.",
           "dali": "Only switch this on if no other program, such as OpenHAB, uses the DALI module. Even reading sends commands to the lamps."
         }
       }
+    },
+    "error": {
+      "no_button": "Only select inputs that are also selected as buttons"
     },
     "abort": {
       "not_loaded": "The coupler has to be connected to change the options"

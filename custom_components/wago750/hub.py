@@ -14,6 +14,8 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from .const import (
     CONF_BUTTONS,
     CONF_CHANNEL,
+    CONF_IMMEDIATE,
+    CONF_INVERTED,
     CONF_MODULES,
     SUBENTRY_DIMMER,
     UPDATE_INTERVAL,
@@ -43,7 +45,10 @@ async def async_read_modules(host: str, port: int) -> list[dict[str, Any]]:
 
 def create_hub(entry: WagoConfigEntry) -> Hub:
     """Create the hub for a config entry."""
-    buttons = _by_module(entry.options.get(CONF_BUTTONS, []))
+    buttons, immediate, inverted = (
+        _by_module(entry.options.get(key, []))
+        for key in (CONF_BUTTONS, CONF_IMMEDIATE, CONF_INVERTED)
+    )
     dimmers = _by_module(
         subentry.data[CONF_CHANNEL]
         for subentry in entry.subentries.values()
@@ -58,7 +63,11 @@ def create_hub(entry: WagoConfigEntry) -> Hub:
                 ModuleConfig(
                     name=module["type"],
                     type=module["type"],
-                    channels=_input_configs(buttons.get(index, set()))
+                    channels=_input_configs(
+                        buttons.get(index, set()),
+                        immediate.get(index, set()),
+                        inverted.get(index, set()),
+                    )
                     + _output_configs(dimmers.get(index, set())),
                 )
                 for index, module in enumerate(entry.data[CONF_MODULES])
@@ -76,14 +85,18 @@ def _by_module(keys: Iterable[str]) -> dict[int, set[int]]:
     return result
 
 
-def _input_configs(buttons: set[int]) -> list[ChannelConfig]:
-    """Configure the inputs of a module up to the last button."""
+def _input_configs(
+    buttons: set[int], immediate: set[int], inverted: set[int]
+) -> list[ChannelConfig]:
+    """Configure the inputs of a module up to the last one with a setting."""
     return [
         ChannelConfig(
             type="Digital In",
             device_class="event_button" if index in buttons else None,
+            double_tap=index not in buttons & immediate,
+            inverted=index in inverted,
         )
-        for index in range(max(buttons, default=-1) + 1)
+        for index in range(max(buttons | inverted, default=-1) + 1)
     ]
 
 

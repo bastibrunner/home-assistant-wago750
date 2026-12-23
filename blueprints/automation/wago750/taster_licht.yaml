@@ -25,7 +25,7 @@ blueprint:
             - domain: light
     double_tap:
       name: Doppelt drücken
-      description: Was dabei geschehen soll. Ohne Angabe geschieht nichts.
+      description: Was dabei geschehen soll. Ohne Angabe geschieht nichts. Taster ohne Doppeldruck melden es nicht.
       default: []
       selector:
         action:
