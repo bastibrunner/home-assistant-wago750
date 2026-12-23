@@ -1,4 +1,4 @@
-"""Analog outputs, with the numbers expected by the modules."""
+"""Analog outputs without a dimmer, with the numbers expected by the modules."""
 
 from typing import override
 
@@ -8,8 +8,10 @@ from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .const import SUBENTRY_DIMMER
 from .entity import ChannelEntity, channels_of, command_errors
 from .hub import WagoConfigEntry
+from .readings import find_reading
 
 
 async def async_setup_entry(
@@ -21,6 +23,7 @@ async def async_setup_entry(
     async_add_entities(
         AnalogOutputEntity(entry, module, channel)
         for module, channel in channels_of(entry.runtime_data, AnalogOutput)
+        if find_reading(entry, module, channel, SUBENTRY_DIMMER) is None
     )
 
 

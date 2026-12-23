@@ -7,7 +7,7 @@ Integration für WAGO-Feldbuskoppler der Serie 750 über Modbus TCP. Sie nutzt d
 | Digitale Eingänge        | Binärsensor oder, in den Optionen ausgewählt, Taster-Ereignis  |
 | Digitale Ausgänge        | Schalter                                                       |
 | Analoge Eingänge, Zähler | Messwert mit Einheit oder, solange keiner angelegt ist, Rohwert |
-| Analoge Ausgänge         | Zahl mit dem Rohwert des Moduls                                |
+| Analoge Ausgänge         | Dimmbares Licht oder, solange keines angelegt ist, Zahl        |
 | DALI (750-641)           | Lampen, vorhandene Gruppen und Szenen, Ausfälle                |
 
 **DALI ist zunächst aus.** Auch das Lesen sendet Befehle an die Lampen, und nur ein Programm darf das Modul steuern. Erst in den Optionen einschalten, wenn OpenHAB kein DALI mehr benutzt.
@@ -27,6 +27,13 @@ Mit „Messwert hinzufügen“ bekommt ein analoger Eingang oder ein Zähler Nam
 
 Der Dialog zeigt den aktuellen Rohwert des Moduls, damit sich die Umrechnung prüfen lässt. Bei 4–20 mA gilt ein Wert unter 3,6 mA als Drahtbruch, der Messwert ist dann unbekannt.
 
+## Dimmer
+
+Mit „Dimmer hinzufügen“ wird aus einem analogen Ausgang ein Licht. Einstellbar sind je Dimmer:
+
+- **Dunkelster und hellster Wert:** Zahlen des Moduls, 32760 entspricht 10 V. Aus ist immer 0.
+- **Dimmkurve:** 1 ist gleichmäßig. Je höher die Zahl, desto feiner die Stufen bei dunklem Licht. Es ist dieselbe Formel wie in den OpenHAB-Skripten `wago_dimmerkurve*.js`, dort heißen die Werte `dimMin`, `dimMax` und `b`.
+
 ## Gruppen und Szenen
 
 Ist DALI eingeschaltet, gibt es im Menü der Integration „Gruppe hinzufügen“ und „Szene hinzufügen“. Beide werden in den Lampen gespeichert, deshalb reagieren alle Lampen gleichzeitig. Pro DALI-Modul sind je 16 möglich.
@@ -36,11 +43,10 @@ Ist DALI eingeschaltet, gibt es im Menü der Integration „Gruppe hinzufügen�
 - **Schon vorhandene** Gruppen und Szenen erscheinen mit ihrer Nummer am DALI-Modul. Sie lassen sich benutzen und umbenennen, aber nicht über das Menü ändern oder löschen.
 - Kennen die Lampen einen Eintrag nicht mehr, erscheint ein Hinweis unter „Reparaturen“.
 
-Nach jedem Hinzufügen, Umbenennen oder Löschen, auch von Messwerten, verbindet sich die Integration neu. Ihre Geräte sind dann kurz nicht verfügbar.
+Nach jedem Hinzufügen, Umbenennen oder Löschen, auch von Messwerten und Dimmern, verbindet sich die Integration neu. Ihre Geräte sind dann kurz nicht verfügbar.
 
 ## Noch offen
 
-- Analoge Ausgänge als dimmbares Licht
 - Impulse an digitalen Eingängen zählen, zum Beispiel vom Gaszähler
 - Zählerstände setzen
 - Aktionen: Lampe blinken lassen, neue Lampen suchen, Dimmzeit

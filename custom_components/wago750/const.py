@@ -5,9 +5,11 @@ from typing import Final
 DOMAIN: Final = "wago750"
 
 CONF_BUTTONS: Final = "buttons"
+CONF_CHANNEL: Final = "channel"
 CONF_DALI: Final = "dali"
 CONF_MODULES: Final = "modules"
 
+SUBENTRY_DIMMER: Final = "dimmer"
 SUBENTRY_GROUP: Final = "group"
 SUBENTRY_READING: Final = "reading"
 SUBENTRY_SCENE: Final = "scene"

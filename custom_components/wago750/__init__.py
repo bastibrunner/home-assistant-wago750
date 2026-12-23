@@ -13,7 +13,14 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 
-from .const import CONF_DALI, CONF_MODULES, DOMAIN, SUBENTRY_GROUP
+from .const import (
+    CONF_DALI,
+    CONF_MODULES,
+    DOMAIN,
+    SUBENTRY_DIMMER,
+    SUBENTRY_GROUP,
+    SUBENTRY_READING,
+)
 from .entity import dali_modules, device_identifiers
 from .hub import WagoConfigEntry, create_hub, describe_modules
 from .readings import find_reading
@@ -164,12 +171,17 @@ def _remove_replaced_entities(hass: HomeAssistant, entry: WagoConfigEntry) -> No
             unique_id = f"{entry.entry_id}_{channel.id}"
             if entity_id := registry.async_get_entity_id(old, DOMAIN, unique_id):
                 registry.async_remove(entity_id)
-    # The raw value of a channel is not shown in addition to its reading
-    for module in entry.runtime_data.modules:
-        for channel in module.channels:
-            if find_reading(entry, module, channel) is not None:
+    # The raw value of a channel is not shown in addition to its reading or dimmer
+    for kind, platform in (
+        (SUBENTRY_READING, Platform.SENSOR),
+        (SUBENTRY_DIMMER, Platform.NUMBER),
+    ):
+        for module in entry.runtime_data.modules:
+            for channel in module.channels:
+                if find_reading(entry, module, channel, kind) is None:
+                    continue
                 unique_id = f"{entry.entry_id}_{channel.id}"
                 if entity_id := registry.async_get_entity_id(
-                    Platform.SENSOR, DOMAIN, unique_id
+                    platform, DOMAIN, unique_id
                 ):
                     registry.async_remove(entity_id)

@@ -28,10 +28,12 @@ from .const import (
     CONF_DALI,
     CONF_MODULES,
     DOMAIN,
+    SUBENTRY_DIMMER,
     SUBENTRY_GROUP,
     SUBENTRY_READING,
     SUBENTRY_SCENE,
 )
+from .dimmers import DimmerFlow
 from .entity import channels_of
 from .hub import WagoConfigEntry, async_read_modules, input_key
 from .readings import ReadingFlow
@@ -68,6 +70,7 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
         """Return what can be added to a coupler."""
         return {
             SUBENTRY_READING: ReadingFlow,
+            SUBENTRY_DIMMER: DimmerFlow,
             SUBENTRY_GROUP: GroupFlow,
             SUBENTRY_SCENE: SceneFlow,
         }

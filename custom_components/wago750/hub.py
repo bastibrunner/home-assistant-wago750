@@ -11,7 +11,13 @@ from wg750xxx.modules.ModuleConfig import ModuleConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
 
-from .const import CONF_BUTTONS, CONF_MODULES, UPDATE_INTERVAL
+from .const import (
+    CONF_BUTTONS,
+    CONF_CHANNEL,
+    CONF_MODULES,
+    SUBENTRY_DIMMER,
+    UPDATE_INTERVAL,
+)
 
 type WagoConfigEntry = ConfigEntry[Hub]
 
@@ -38,6 +44,11 @@ async def async_read_modules(host: str, port: int) -> list[dict[str, Any]]:
 def create_hub(entry: WagoConfigEntry) -> Hub:
     """Create the hub for a config entry."""
     buttons = _by_module(entry.options.get(CONF_BUTTONS, []))
+    dimmers = _by_module(
+        subentry.data[CONF_CHANNEL]
+        for subentry in entry.subentries.values()
+        if subentry.subentry_type == SUBENTRY_DIMMER
+    )
     return Hub(
         HubConfig(
             host=entry.data[CONF_HOST],
@@ -47,7 +58,8 @@ def create_hub(entry: WagoConfigEntry) -> Hub:
                 ModuleConfig(
                     name=module["type"],
                     type=module["type"],
-                    channels=_input_configs(buttons.get(index, set())),
+                    channels=_input_configs(buttons.get(index, set()))
+                    + _output_configs(dimmers.get(index, set())),
                 )
                 for index, module in enumerate(entry.data[CONF_MODULES])
             ],
@@ -72,4 +84,15 @@ def _input_configs(buttons: set[int]) -> list[ChannelConfig]:
             device_class="event_button" if index in buttons else None,
         )
         for index in range(max(buttons, default=-1) + 1)
+    ]
+
+
+def _output_configs(dimmers: set[int]) -> list[ChannelConfig]:
+    """Configure the analog outputs of a module up to the last dimmer.
+
+    Dimmers report every change at once instead of once a second.
+    """
+    return [
+        ChannelConfig(type="Int16 Out", update_interval=0)
+        for _ in range(max(dimmers, default=-1) + 1)
     ]

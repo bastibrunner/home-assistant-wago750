@@ -281,6 +281,58 @@
         "no_channel": "There is no free analog input or counter",
         "reconfigure_successful": "The change was stored"
       }
+    },
+    "dimmer": {
+      "entry_type": "Dimmer",
+      "initiate_flow": {
+        "user": "Add dimmer",
+        "reconfigure": "Change dimmer"
+      },
+      "step": {
+        "user": {
+          "title": "Add dimmer",
+          "description": "Turns an analog output into a light. This does not change the output yet. The numbers are those of the module: 32760 is the upper end, such as 10 V.",
+          "data": {
+            "name": "Name",
+            "channel": "Output",
+            "minimum": "Darkest",
+            "maximum": "Brightest",
+            "curve": "Curve"
+          },
+          "data_description": {
+            "channel": "Position of the module (type): output, both counted as in the library.",
+            "minimum": "Number at which the lamp just lights up. Off is always 0.",
+            "maximum": "Number for full brightness.",
+            "curve": "1 is even. The higher the number, the finer the steps of dark light. 30 suits most lamps."
+          }
+        },
+        "reconfigure": {
+          "title": "Change dimmer",
+          "description": "Turns an analog output into a light. This does not change the output yet. The numbers are those of the module: 32760 is the upper end, such as 10 V.",
+          "data": {
+            "name": "Name",
+            "channel": "Output",
+            "minimum": "Darkest",
+            "maximum": "Brightest",
+            "curve": "Curve"
+          },
+          "data_description": {
+            "channel": "Position of the module (type): output, both counted as in the library.",
+            "minimum": "Number at which the lamp just lights up. Off is always 0.",
+            "maximum": "Number for full brightness.",
+            "curve": "1 is even. The higher the number, the finer the steps of dark light. 30 suits most lamps."
+          }
+        }
+      },
+      "error": {
+        "no_name": "Enter a name",
+        "too_small": "This must be more than the darkest number"
+      },
+      "abort": {
+        "not_loaded": "The coupler has to be connected",
+        "no_channel": "There is no free analog output",
+        "reconfigure_successful": "The change was stored"
+      }
     }
   },
   "issues": {

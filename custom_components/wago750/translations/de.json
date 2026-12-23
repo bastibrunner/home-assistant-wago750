@@ -281,6 +281,58 @@
         "no_channel": "Es gibt keinen freien analogen Eingang oder Zähler",
         "reconfigure_successful": "Die Änderung wurde gespeichert"
       }
+    },
+    "dimmer": {
+      "entry_type": "Dimmer",
+      "initiate_flow": {
+        "user": "Dimmer hinzufügen",
+        "reconfigure": "Dimmer ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Dimmer hinzufügen",
+          "description": "Macht aus einem analogen Ausgang ein Licht. Der Ausgang wird dabei noch nicht verändert. Die Zahlen sind die des Moduls, 32760 ist das obere Ende, zum Beispiel 10 V.",
+          "data": {
+            "name": "Name",
+            "channel": "Ausgang",
+            "minimum": "Dunkelster Wert",
+            "maximum": "Hellster Wert",
+            "curve": "Dimmkurve"
+          },
+          "data_description": {
+            "channel": "Position des Moduls (Typ): Ausgang, gezählt wie in der Bibliothek.",
+            "minimum": "Zahl, bei der die Lampe gerade leuchtet. Aus ist immer 0.",
+            "maximum": "Zahl für volle Helligkeit.",
+            "curve": "1 ist gleichmäßig. Je höher die Zahl, desto feiner die Stufen bei dunklem Licht. 30 passt für die meisten Lampen."
+          }
+        },
+        "reconfigure": {
+          "title": "Dimmer ändern",
+          "description": "Macht aus einem analogen Ausgang ein Licht. Der Ausgang wird dabei noch nicht verändert. Die Zahlen sind die des Moduls, 32760 ist das obere Ende, zum Beispiel 10 V.",
+          "data": {
+            "name": "Name",
+            "channel": "Ausgang",
+            "minimum": "Dunkelster Wert",
+            "maximum": "Hellster Wert",
+            "curve": "Dimmkurve"
+          },
+          "data_description": {
+            "channel": "Position des Moduls (Typ): Ausgang, gezählt wie in der Bibliothek.",
+            "minimum": "Zahl, bei der die Lampe gerade leuchtet. Aus ist immer 0.",
+            "maximum": "Zahl für volle Helligkeit.",
+            "curve": "1 ist gleichmäßig. Je höher die Zahl, desto feiner die Stufen bei dunklem Licht. 30 passt für die meisten Lampen."
+          }
+        }
+      },
+      "error": {
+        "no_name": "Bitte einen Namen eingeben",
+        "too_small": "Der Wert muss größer sein als der dunkelste"
+      },
+      "abort": {
+        "not_loaded": "Die Steuerung muss verbunden sein",
+        "no_channel": "Es gibt keinen freien analogen Ausgang",
+        "reconfigure_successful": "Die Änderung wurde gespeichert"
+      }
     }
   },
   "issues": {

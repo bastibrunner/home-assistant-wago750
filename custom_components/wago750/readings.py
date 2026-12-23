@@ -37,11 +37,10 @@ from homeassistant.helpers.selector import (
     TextSelector,
 )
 
-from .const import SUBENTRY_READING
+from .const import CONF_CHANNEL, SUBENTRY_READING
 from .entity import channels_of
 from .hub import WagoConfigEntry, input_key
 
-CONF_CHANNEL = "channel"
 CONF_FACTOR = "factor"
 CONF_HIGH = "high"
 CONF_LOW = "low"
@@ -99,15 +98,15 @@ QUANTITIES = {
 
 
 def find_reading(
-    entry: WagoConfigEntry, module: Module, channel: Channel
+    entry: WagoConfigEntry,
+    module: Module,
+    channel: Channel,
+    kind: str = SUBENTRY_READING,
 ) -> ConfigSubentry | None:
-    """Return the reading of a channel, None if it only has its raw value."""
+    """Return the reading or dimmer of a channel, None if it only has its raw value."""
     key = input_key(module, channel)
     for subentry in entry.subentries.values():
-        if (
-            subentry.subentry_type == SUBENTRY_READING
-            and subentry.data[CONF_CHANNEL] == key
-        ):
+        if subentry.subentry_type == kind and subentry.data[CONF_CHANNEL] == key:
             return subentry
     return None
 
