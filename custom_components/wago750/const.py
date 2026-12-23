@@ -1,0 +1,12 @@
+"""Constants of the WAGO 750 integration."""
+
+from typing import Final
+
+DOMAIN: Final = "wago750"
+
+CONF_BUTTONS: Final = "buttons"
+CONF_DALI: Final = "dali"
+CONF_MODULES: Final = "modules"
+
+# Milliseconds; buttons need 100 ms or less
+UPDATE_INTERVAL: Final = 100

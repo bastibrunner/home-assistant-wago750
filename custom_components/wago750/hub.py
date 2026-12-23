@@ -1,0 +1,75 @@
+"""Connection between a config entry and the hub of the library."""
+
+from collections.abc import Iterable
+from typing import Any
+
+from wg750xxx.core import Channel, Hub, Module
+from wg750xxx.HubConfig import HubConfig
+from wg750xxx.modules.ChannelConfig import ChannelConfig
+from wg750xxx.modules.ModuleConfig import ModuleConfig
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, CONF_PORT
+
+from .const import CONF_BUTTONS, CONF_MODULES, UPDATE_INTERVAL
+
+type WagoConfigEntry = ConfigEntry[Hub]
+
+
+def input_key(module: Module, channel: Channel) -> str:
+    """Return how a digital input is stored in the options."""
+    return f"{module.index}:{channel.config.index}"
+
+
+def describe_modules(hub: Hub) -> list[dict[str, Any]]:
+    """Return what the ids of the entities depend on: type and size of all modules."""
+    return [
+        {"type": module.type.name, "size": sum(module.type.sizes.values())}
+        for module in hub.modules
+    ]
+
+
+async def async_read_modules(host: str, port: int) -> list[dict[str, Any]]:
+    """Connect once and find the modules. Only reads and does not use DALI."""
+    async with Hub(HubConfig(host=host, port=port)) as hub:
+        return describe_modules(hub)
+
+
+def create_hub(entry: WagoConfigEntry) -> Hub:
+    """Create the hub for a config entry."""
+    buttons = _by_module(entry.options.get(CONF_BUTTONS, []))
+    return Hub(
+        HubConfig(
+            host=entry.data[CONF_HOST],
+            port=entry.data[CONF_PORT],
+            update_interval=UPDATE_INTERVAL,
+            modules=[
+                ModuleConfig(
+                    name=module["type"],
+                    type=module["type"],
+                    channels=_input_configs(buttons.get(index, set())),
+                )
+                for index, module in enumerate(entry.data[CONF_MODULES])
+            ],
+        )
+    )
+
+
+def _by_module(keys: Iterable[str]) -> dict[int, set[int]]:
+    """Order the stored inputs by their module."""
+    result: dict[int, set[int]] = {}
+    for key in keys:
+        module, channel = map(int, key.split(":"))
+        result.setdefault(module, set()).add(channel)
+    return result
+
+
+def _input_configs(buttons: set[int]) -> list[ChannelConfig]:
+    """Configure the inputs of a module up to the last button."""
+    return [
+        ChannelConfig(
+            type="Digital In",
+            device_class="event_button" if index in buttons else None,
+        )
+        for index in range(max(buttons, default=-1) + 1)
+    ]

@@ -1,0 +1,41 @@
+# WAGO 750 für Home Assistant
+
+Integration für WAGO-Feldbuskoppler der Serie 750 über Modbus TCP. Sie nutzt die Bibliothek [python-750-plc](https://github.com/bastibrunner/python-750-plc) (`wg750xxx.core`).
+
+| Modul                    | In Home Assistant                                              |
+| ------------------------ | -------------------------------------------------------------- |
+| Digitale Eingänge        | Binärsensor oder, in den Optionen ausgewählt, Taster-Ereignis  |
+| Digitale Ausgänge        | Schalter                                                       |
+| Analoge Eingänge, Zähler | Sensor mit dem Rohwert des Moduls                              |
+| Analoge Ausgänge         | Zahl mit dem Rohwert des Moduls                                |
+| DALI (750-641)           | Lampen, vorhandene Gruppen und Szenen, Ausfälle                |
+
+**DALI ist zunächst aus.** Auch das Lesen sendet Befehle an die Lampen, und nur ein Programm darf das Modul steuern. Erst in den Optionen einschalten, wenn OpenHAB kein DALI mehr benutzt.
+
+Entitäten werden anhand der Position ihres Moduls erkannt. Haben sich die Module geändert, startet die Integration nicht, bis das unter „Neu konfigurieren“ bestätigt ist.
+
+## Noch offen
+
+- Gruppen und Szenen in Home Assistant anlegen
+- Einheiten und Umrechnung für analoge Werte und Zähler, Zähler mit Vorzeichen oder setzen
+- Aktionen: Lampe blinken lassen, neue Lampen suchen, Dimmzeit
+- Test an der echten Anlage
+- Version 0.3.0 der Bibliothek veröffentlichen; bis dahin funktioniert nur der Entwicklungsaufbau unten
+
+## Entwicklung
+
+Die Bibliothek wird in `../python-wago750` erwartet, sonst `WAGO750_LIBRARY` setzen.
+
+```bash
+uv venv --python 3.14
+uv pip install pytest-homeassistant-custom-component ruff
+uv pip install -c .venv/lib/python3.14/site-packages/homeassistant/package_constraints.txt habluetooth bluetooth-adapters pymodbus pydantic numpy
+uv pip install -e ../python-wago750
+.venv/bin/python -m pytest
+```
+
+Home Assistant mit der Integration starten (`config/custom_components/wago750` muss auf `custom_components/wago750` zeigen):
+
+```bash
+.venv/bin/hass -c config --skip-pip-packages python-750-plc
+```

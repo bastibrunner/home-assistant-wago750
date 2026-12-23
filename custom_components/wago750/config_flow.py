@@ -1,0 +1,146 @@
+"""Setup in the user interface."""
+
+import logging
+from typing import Any, override
+
+import probatio
+from wg750xxx.core import DigitalInput, DiscoveryError, ModbusError
+
+from homeassistant.config_entries import (
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
+from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
+
+from .const import CONF_BUTTONS, CONF_DALI, CONF_MODULES, DOMAIN
+from .entity import channels_of
+from .hub import WagoConfigEntry, async_read_modules, input_key
+
+_LOGGER = logging.getLogger(__name__)
+
+CONNECTION_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_HOST): str,
+        probatio.Required(CONF_PORT, default=502): probatio.All(
+            int, probatio.Range(min=1, max=65535)
+        ),
+    }
+)
+
+
+class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Add a coupler or change its address."""
+
+    @staticmethod
+    @callback
+    @override
+    def async_get_options_flow(config_entry: WagoConfigEntry) -> "WagoOptionsFlow":
+        """Return the flow for the options."""
+        return WagoOptionsFlow()
+
+    @override
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a coupler."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            self._async_abort_entries_match(user_input)
+            if data := await self._async_connect(user_input, errors):
+                return self.async_create_entry(
+                    title=f"WAGO {user_input[CONF_HOST]}", data=data
+                )
+        return self._show("user", user_input, errors)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the address or accept changed modules."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            for other in self._async_current_entries():
+                if other.entry_id != entry.entry_id and all(
+                    other.data[key] == value for key, value in user_input.items()
+                ):
+                    return self.async_abort(reason="already_configured")
+            if data := await self._async_connect(user_input, errors):
+                return self.async_update_reload_and_abort(entry, data=data)
+        return self._show("reconfigure", user_input or dict(entry.data), errors)
+
+    async def _async_connect(
+        self, user_input: dict[str, Any], errors: dict[str, str]
+    ) -> dict[str, Any] | None:
+        """Find the modules and return the data to store."""
+        try:
+            modules = await async_read_modules(
+                user_input[CONF_HOST], user_input[CONF_PORT]
+            )
+        except DiscoveryError as e:
+            _LOGGER.warning("The modules are not supported: %s", e)
+            errors["base"] = "unsupported_modules"
+        except ModbusError:
+            errors["base"] = "cannot_connect"
+        except Exception:
+            _LOGGER.exception("Unexpected error while connecting")
+            errors["base"] = "unknown"
+        else:
+            return {**user_input, CONF_MODULES: modules}
+        return None
+
+    def _show(
+        self, step: str, values: dict[str, Any] | None, errors: dict[str, str]
+    ) -> ConfigFlowResult:
+        """Ask for the address."""
+        return self.async_show_form(
+            step_id=step,
+            data_schema=self.add_suggested_values_to_schema(CONNECTION_SCHEMA, values),
+            errors=errors,
+        )
+
+
+class WagoOptionsFlow(OptionsFlowWithReload):
+    """Choose the buttons and allow DALI."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show all options."""
+        entry: WagoConfigEntry = self.config_entry
+        if entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="not_loaded")
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        inputs = [
+            SelectOptionDict(
+                value=input_key(module, channel),
+                label=f"{module.index} ({module.type.name}): {channel.config.index}",
+            )
+            for module, channel in channels_of(entry.runtime_data, DigitalInput)
+        ]
+        schema = probatio.Schema(
+            {
+                probatio.Required(CONF_BUTTONS, default=[]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=inputs,
+                        multiple=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                probatio.Required(CONF_DALI, default=False): BooleanSelector(),
+            }
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(schema, entry.options),
+        )

@@ -1,0 +1,133 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connection",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Host name or IP address of the coupler.",
+          "port": "Modbus TCP port, usually 502."
+        },
+        "description": "The modules are detected automatically. Nothing is switched."
+      },
+      "reconfigure": {
+        "title": "Connection",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Host name or IP address of the coupler.",
+          "port": "Modbus TCP port, usually 502."
+        },
+        "description": "Change the address, or confirm to accept changed modules. Entities are identified by the position of their module."
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "unsupported_modules": "The modules of this coupler are not supported. See the log for details.",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This coupler is already configured",
+      "reconfigure_successful": "The modules were read again"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "buttons": "Inputs with buttons",
+          "dali": "Control DALI"
+        },
+        "data_description": {
+          "buttons": "Position of the module (type): input, both counted as in the library. These inputs report gestures instead of on and off.",
+          "dali": "Only switch this on if no other program, such as OpenHAB, uses the DALI module. Even reading sends commands to the lamps."
+        }
+      }
+    },
+    "abort": {
+      "not_loaded": "The coupler has to be connected to change the options"
+    }
+  },
+  "device": {
+    "module": {
+      "name": "Module {number} ({type})"
+    },
+    "lamp": {
+      "name": "DALI lamp {number}"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "input": {
+        "name": "Input {number}"
+      },
+      "lamp_failure": {
+        "name": "Lamp failure"
+      },
+      "ballast_failure": {
+        "name": "Ballast failure"
+      }
+    },
+    "event": {
+      "button": {
+        "name": "Button {number}",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "pressed": "Pressed",
+              "double_tap": "Double tap",
+              "long_press": "Long press",
+              "hold_start": "Hold started",
+              "hold_end": "Hold ended"
+            }
+          }
+        }
+      }
+    },
+    "light": {
+      "group": {
+        "name": "Group {number}"
+      }
+    },
+    "number": {
+      "output": {
+        "name": "Output {number}"
+      }
+    },
+    "scene": {
+      "scene": {
+        "name": "Scene {number}"
+      }
+    },
+    "sensor": {
+      "input": {
+        "name": "Input {number}"
+      },
+      "counter": {
+        "name": "Counter"
+      }
+    },
+    "switch": {
+      "output": {
+        "name": "Output {number}"
+      }
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "The command failed: {error}"
+    },
+    "modules_changed": {
+      "message": "The modules have changed: {error}. Reconfigure the integration to accept them."
+    },
+    "not_ready": {
+      "message": "The coupler is not ready: {error}"
+    }
+  }
+}

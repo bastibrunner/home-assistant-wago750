@@ -1,0 +1,133 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Verbindung",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Hostname oder IP-Adresse der Steuerung.",
+          "port": "Modbus-TCP-Port, normalerweise 502."
+        },
+        "description": "Die Module werden automatisch erkannt. Dabei wird nichts geschaltet."
+      },
+      "reconfigure": {
+        "title": "Verbindung",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Hostname oder IP-Adresse der Steuerung.",
+          "port": "Modbus-TCP-Port, normalerweise 502."
+        },
+        "description": "Adresse ändern oder geänderte Module mit OK übernehmen. Entitäten werden anhand der Position ihres Moduls erkannt."
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "unsupported_modules": "Die Module dieser Steuerung werden nicht unterstützt. Einzelheiten stehen im Protokoll.",
+      "unknown": "Unerwarteter Fehler"
+    },
+    "abort": {
+      "already_configured": "Diese Steuerung ist bereits eingerichtet",
+      "reconfigure_successful": "Die Module wurden neu eingelesen"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "data": {
+          "buttons": "Eingänge mit Tastern",
+          "dali": "DALI steuern"
+        },
+        "data_description": {
+          "buttons": "Position des Moduls (Typ): Eingang, gezählt wie in der Bibliothek. Diese Eingänge melden Tastendrücke statt an und aus.",
+          "dali": "Nur einschalten, wenn kein anderes Programm wie OpenHAB das DALI-Modul benutzt. Auch das Lesen sendet Befehle an die Lampen."
+        }
+      }
+    },
+    "abort": {
+      "not_loaded": "Zum Ändern der Optionen muss die Steuerung verbunden sein"
+    }
+  },
+  "device": {
+    "module": {
+      "name": "Modul {number} ({type})"
+    },
+    "lamp": {
+      "name": "DALI-Lampe {number}"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "input": {
+        "name": "Eingang {number}"
+      },
+      "lamp_failure": {
+        "name": "Lampenausfall"
+      },
+      "ballast_failure": {
+        "name": "Fehler am Vorschaltgerät"
+      }
+    },
+    "event": {
+      "button": {
+        "name": "Taster {number}",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "pressed": "Gedrückt",
+              "double_tap": "Doppelt gedrückt",
+              "long_press": "Lange gedrückt",
+              "hold_start": "Halten begonnen",
+              "hold_end": "Halten beendet"
+            }
+          }
+        }
+      }
+    },
+    "light": {
+      "group": {
+        "name": "Gruppe {number}"
+      }
+    },
+    "number": {
+      "output": {
+        "name": "Ausgang {number}"
+      }
+    },
+    "scene": {
+      "scene": {
+        "name": "Szene {number}"
+      }
+    },
+    "sensor": {
+      "input": {
+        "name": "Eingang {number}"
+      },
+      "counter": {
+        "name": "Zähler"
+      }
+    },
+    "switch": {
+      "output": {
+        "name": "Ausgang {number}"
+      }
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "Der Befehl ist fehlgeschlagen: {error}"
+    },
+    "modules_changed": {
+      "message": "Die Module haben sich geändert: {error}. Zum Übernehmen die Integration neu konfigurieren."
+    },
+    "not_ready": {
+      "message": "Die Steuerung ist nicht bereit: {error}"
+    }
+  }
+}
