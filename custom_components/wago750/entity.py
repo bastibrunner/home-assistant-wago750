@@ -6,6 +6,7 @@ from typing import Any, override
 
 from wg750xxx.core import Channel, DaliError, DaliModule, Hub, Lamp, ModbusError, Module
 
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -32,13 +33,16 @@ def dali_modules(hub: Hub) -> Generator[tuple[Module, DaliModule]]:
 
 
 def device_identifiers(
-    entry: WagoConfigEntry, device: Module | Lamp
+    entry: WagoConfigEntry, device: Module | Lamp | ConfigSubentry
 ) -> set[tuple[str, str]]:
-    """Return how the device of a module or a lamp is found."""
-    return {(DOMAIN, f"{entry.entry_id}_{device.id}")}
+    """Return how the device of a module, a lamp or a created group or scene is found."""
+    key = device.subentry_id if isinstance(device, ConfigSubentry) else device.id
+    return {(DOMAIN, f"{entry.entry_id}_{key}")}
 
 
-def device_link(entry: WagoConfigEntry, device: Module | Lamp) -> DeviceInfo:
+def device_link(
+    entry: WagoConfigEntry, device: Module | Lamp | ConfigSubentry
+) -> DeviceInfo:
     """Assign an entity to a device, which is registered during the setup."""
     return DeviceInfo(identifiers=device_identifiers(entry, device))
 

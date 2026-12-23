@@ -10,7 +10,8 @@ from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
-    OptionsFlowWithReload,
+    ConfigSubentryFlow,
+    OptionsFlow,
 )
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
@@ -22,9 +23,17 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .const import CONF_BUTTONS, CONF_DALI, CONF_MODULES, DOMAIN
+from .const import (
+    CONF_BUTTONS,
+    CONF_DALI,
+    CONF_MODULES,
+    DOMAIN,
+    SUBENTRY_GROUP,
+    SUBENTRY_SCENE,
+)
 from .entity import channels_of
 from .hub import WagoConfigEntry, async_read_modules, input_key
+from .stored import GroupFlow, SceneFlow
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,6 +56,15 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: WagoConfigEntry) -> "WagoOptionsFlow":
         """Return the flow for the options."""
         return WagoOptionsFlow()
+
+    @classmethod
+    @callback
+    @override
+    def async_get_supported_subentry_types(
+        cls, config_entry: WagoConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Return what can be added to a coupler."""
+        return {SUBENTRY_GROUP: GroupFlow, SUBENTRY_SCENE: SceneFlow}
 
     @override
     async def async_step_user(
@@ -75,6 +93,9 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
                 ):
                     return self.async_abort(reason="already_configured")
             if data := await self._async_connect(user_input, errors):
+                # A loaded entry reloads itself after a change
+                if entry.update_listeners:
+                    return self.async_update_and_abort(entry, data=data)
                 return self.async_update_reload_and_abort(entry, data=data)
         return self._show("reconfigure", user_input or dict(entry.data), errors)
 
@@ -109,7 +130,7 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class WagoOptionsFlow(OptionsFlowWithReload):
+class WagoOptionsFlow(OptionsFlow):
     """Choose the buttons and allow DALI."""
 
     async def async_step_init(

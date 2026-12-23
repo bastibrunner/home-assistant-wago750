@@ -129,5 +129,94 @@
     "not_ready": {
       "message": "Die Steuerung ist nicht bereit: {error}"
     }
+  },
+  "config_subentries": {
+    "group": {
+      "entry_type": "Gruppe",
+      "initiate_flow": {
+        "user": "Gruppe hinzufügen",
+        "reconfigure": "Gruppe ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Gruppe hinzufügen",
+          "description": "Die Gruppe wird in den Lampen gespeichert, damit alle gleichzeitig reagieren. Das kann einige Sekunden dauern.",
+          "data": {
+            "name": "Name",
+            "lamps": "Lampen"
+          }
+        },
+        "reconfigure": {
+          "title": "Gruppe ändern",
+          "description": "Die Gruppe wird in den Lampen gespeichert, damit alle gleichzeitig reagieren. Das kann einige Sekunden dauern.",
+          "data": {
+            "name": "Name",
+            "lamps": "Lampen"
+          }
+        }
+      },
+      "error": {
+        "no_name": "Bitte einen Namen eingeben",
+        "no_lamps": "Mindestens eine Lampe auswählen",
+        "one_module": "Alle Lampen müssen zum selben DALI-Modul gehören",
+        "none_free": "Alle 16 Nummern dieses DALI-Moduls sind belegt",
+        "not_stored": "Nicht alle Lampen haben die Änderung gespeichert: {error}"
+      },
+      "abort": {
+        "not_loaded": "Die Steuerung muss verbunden sein",
+        "dali_off": "Zuerst in den Optionen DALI einschalten",
+        "module_missing": "Das DALI-Modul gibt es nicht mehr",
+        "reconfigure_successful": "Die Änderung wurde gespeichert"
+      }
+    },
+    "scene": {
+      "entry_type": "Szene",
+      "initiate_flow": {
+        "user": "Szene hinzufügen",
+        "reconfigure": "Szene ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Szene hinzufügen",
+          "description": "Zuerst die Lampen wie gewünscht einstellen. Ihre aktuelle Helligkeit wird dann in den Lampen gespeichert. Das kann einige Sekunden dauern.",
+          "data": {
+            "name": "Name",
+            "lamps": "Lampen"
+          }
+        },
+        "reconfigure": {
+          "title": "Szene ändern",
+          "description": "Die Szene wird in den Lampen gespeichert. Das kann einige Sekunden dauern.",
+          "data": {
+            "name": "Name",
+            "lamps": "Lampen",
+            "update": "Aktuelle Helligkeit übernehmen"
+          },
+          "data_description": {
+            "update": "Sonst behalten Lampen, die schon zur Szene gehören, ihre gespeicherte Helligkeit."
+          }
+        }
+      },
+      "error": {
+        "no_name": "Bitte einen Namen eingeben",
+        "no_lamps": "Mindestens eine Lampe auswählen",
+        "one_module": "Alle Lampen müssen zum selben DALI-Modul gehören",
+        "none_free": "Alle 16 Nummern dieses DALI-Moduls sind belegt",
+        "still_reading": "Die Szenen werden noch aus den Lampen gelesen. Bitte gleich noch einmal versuchen.",
+        "not_stored": "Nicht alle Lampen haben die Änderung gespeichert: {error}"
+      },
+      "abort": {
+        "not_loaded": "Die Steuerung muss verbunden sein",
+        "dali_off": "Zuerst in den Optionen DALI einschalten",
+        "module_missing": "Das DALI-Modul gibt es nicht mehr",
+        "reconfigure_successful": "Die Änderung wurde gespeichert"
+      }
+    }
+  },
+  "issues": {
+    "not_stored": {
+      "title": "{name} ist nicht in den Lampen gespeichert",
+      "description": "Die Lampen kennen {name} nicht mehr. Vielleicht hat ein anderes Programm den Eintrag gelöscht. In der Integration WAGO 750 neu konfigurieren, um ihn wieder zu speichern, oder dort löschen."
+    }
   }
 }

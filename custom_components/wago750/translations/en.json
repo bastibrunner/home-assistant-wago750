@@ -129,5 +129,94 @@
     "not_ready": {
       "message": "The coupler is not ready: {error}"
     }
+  },
+  "config_subentries": {
+    "group": {
+      "entry_type": "Group",
+      "initiate_flow": {
+        "user": "Add group",
+        "reconfigure": "Change group"
+      },
+      "step": {
+        "user": {
+          "title": "Add group",
+          "description": "The group is stored in the lamps, so that all of them react at the same time. This can take a few seconds.",
+          "data": {
+            "name": "Name",
+            "lamps": "Lamps"
+          }
+        },
+        "reconfigure": {
+          "title": "Change group",
+          "description": "The group is stored in the lamps, so that all of them react at the same time. This can take a few seconds.",
+          "data": {
+            "name": "Name",
+            "lamps": "Lamps"
+          }
+        }
+      },
+      "error": {
+        "no_name": "Enter a name",
+        "no_lamps": "Select at least one lamp",
+        "one_module": "All lamps have to belong to the same DALI module",
+        "none_free": "All 16 numbers of this DALI module are in use",
+        "not_stored": "Not all lamps have stored the change: {error}"
+      },
+      "abort": {
+        "not_loaded": "The coupler has to be connected",
+        "dali_off": "First allow DALI in the options",
+        "module_missing": "The DALI module does not exist any more",
+        "reconfigure_successful": "The change was stored"
+      }
+    },
+    "scene": {
+      "entry_type": "Scene",
+      "initiate_flow": {
+        "user": "Add scene",
+        "reconfigure": "Change scene"
+      },
+      "step": {
+        "user": {
+          "title": "Add scene",
+          "description": "First set the lamps as desired. Their present brightness is then stored in the lamps. This can take a few seconds.",
+          "data": {
+            "name": "Name",
+            "lamps": "Lamps"
+          }
+        },
+        "reconfigure": {
+          "title": "Change scene",
+          "description": "The scene is stored in the lamps. This can take a few seconds.",
+          "data": {
+            "name": "Name",
+            "lamps": "Lamps",
+            "update": "Store the present brightness"
+          },
+          "data_description": {
+            "update": "Otherwise lamps that are already part of the scene keep their stored brightness."
+          }
+        }
+      },
+      "error": {
+        "no_name": "Enter a name",
+        "no_lamps": "Select at least one lamp",
+        "one_module": "All lamps have to belong to the same DALI module",
+        "none_free": "All 16 numbers of this DALI module are in use",
+        "still_reading": "The scenes are still being read from the lamps. Try again in a moment.",
+        "not_stored": "Not all lamps have stored the change: {error}"
+      },
+      "abort": {
+        "not_loaded": "The coupler has to be connected",
+        "dali_off": "First allow DALI in the options",
+        "module_missing": "The DALI module does not exist any more",
+        "reconfigure_successful": "The change was stored"
+      }
+    }
+  },
+  "issues": {
+    "not_stored": {
+      "title": "{name} is not stored in the lamps",
+      "description": "The lamps do not know {name} any more. Another program may have deleted it. Reconfigure it in the WAGO 750 integration to store it again, or delete it there."
+    }
   }
 }

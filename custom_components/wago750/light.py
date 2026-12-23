@@ -1,11 +1,13 @@
 """DALI lamps and groups."""
 
+from collections.abc import Iterable
 from typing import Any, override
 
-from wg750xxx.core import Lamp, Module
+from wg750xxx.core import DaliModule, Lamp, Module
 from wg750xxx.core.dali import Group
 
 from homeassistant.components.light import ATTR_BRIGHTNESS, ColorMode, LightEntity
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -13,6 +15,7 @@ from homeassistant.util.color import brightness_to_value, value_to_brightness
 
 from .entity import WagoEntity, command_errors, dali_modules, device_link
 from .hub import WagoConfigEntry
+from .stored import find_subentry
 
 LEVELS = (1, 254)
 
@@ -26,8 +29,16 @@ async def async_setup_entry(
     for module, dali in dali_modules(entry.runtime_data):
         async_add_entities(LampEntity(entry, lamp) for lamp in dali.lamps.values())
         async_add_entities(
-            GroupEntity(entry, module, group) for group in dali.groups if group.lamps
+            GroupEntity(entry, module, dali, group)
+            for group in dali.groups
+            if group.lamps and find_subentry(entry, module, group) is None
         )
+        for group in dali.groups:
+            if group.lamps and (subentry := find_subentry(entry, module, group)):
+                async_add_entities(
+                    [CreatedGroupEntity(entry, dali, group, subentry)],
+                    config_subentry_id=subentry.subentry_id,
+                )
 
 
 class DaliLight[T: (Lamp, Group)](WagoEntity, LightEntity):
@@ -37,11 +48,17 @@ class DaliLight[T: (Lamp, Group)](WagoEntity, LightEntity):
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
 
     def __init__(
-        self, entry: WagoConfigEntry, unique_id: str, light: T, device: DeviceInfo
+        self,
+        entry: WagoConfigEntry,
+        unique_id: str,
+        light: T,
+        device: DeviceInfo,
+        lamps: Iterable[Lamp],
     ) -> None:
-        """Create the entity."""
+        """Create the entity; lamps are all that may belong to it."""
         super().__init__(entry, unique_id)
         self._light = light
+        self._possible_lamps = list(lamps)
         self._attr_device_info = device
 
     @property
@@ -84,7 +101,7 @@ class DaliLight[T: (Lamp, Group)](WagoEntity, LightEntity):
         """Follow the brightness and whether the lamps answer."""
         await super().async_added_to_hass()
         self.async_on_remove(self._light.subscribe(self._changed))
-        for lamp in self._light.lamps:
+        for lamp in self._possible_lamps:
             self.async_on_remove(lamp.subscribe_status(self._changed))
 
 
@@ -95,16 +112,37 @@ class LampEntity(DaliLight[Lamp]):
 
     def __init__(self, entry: WagoConfigEntry, lamp: Lamp) -> None:
         """Create the entity."""
-        super().__init__(entry, lamp.id, lamp, device_link(entry, lamp))
+        super().__init__(entry, lamp.id, lamp, device_link(entry, lamp), [lamp])
 
 
 class GroupEntity(DaliLight[Group]):
-    """A group stored in the lamps; one command switches all of them."""
+    """A group that was found in the lamps; one command switches all of them."""
 
     _attr_translation_key = "group"
 
-    def __init__(self, entry: WagoConfigEntry, module: Module, group: Group) -> None:
+    def __init__(
+        self, entry: WagoConfigEntry, module: Module, dali: DaliModule, group: Group
+    ) -> None:
         """Create the entity."""
+        unique_id = f"{module.id}_group_{group.number}"
         device = device_link(entry, module)
-        super().__init__(entry, f"{module.id}_group_{group.number}", group, device)
+        super().__init__(entry, unique_id, group, device, dali.lamps.values())
         self._attr_translation_placeholders = {"number": str(group.number)}
+
+
+class CreatedGroupEntity(DaliLight[Group]):
+    """A group created in Home Assistant."""
+
+    _attr_name = None
+
+    def __init__(
+        self,
+        entry: WagoConfigEntry,
+        dali: DaliModule,
+        group: Group,
+        subentry: ConfigSubentry,
+    ) -> None:
+        """Create the entity."""
+        device = device_link(entry, subentry)
+        lamps = dali.lamps.values()
+        super().__init__(entry, subentry.subentry_id, group, device, lamps)

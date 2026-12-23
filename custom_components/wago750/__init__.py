@@ -1,15 +1,22 @@
 """WAGO 750 fieldbus couplers in Home Assistant."""
 
+import asyncio
+
 from wg750xxx.core import ButtonInput, DaliError, DigitalInput, ModbusError
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 
-from .const import CONF_DALI, CONF_MODULES, DOMAIN
+from .const import CONF_DALI, CONF_MODULES, DOMAIN, SUBENTRY_GROUP
 from .entity import dali_modules, device_identifiers
 from .hub import WagoConfigEntry, create_hub, describe_modules
+from .stored import CONF_MODULE, async_clear, check_subentries
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -37,6 +44,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool
         _register_devices(hass, entry)
         _remove_replaced_entities(hass, entry)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        if entry.options.get(CONF_DALI, False):
+            for dali in hub.dali:
+                check_subentries(hass, entry, SUBENTRY_GROUP, dali)
     except (ModbusError, DaliError) as e:
         await hub.stop()
         raise ConfigEntryNotReady(
@@ -60,7 +70,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool
         await hub.stop()
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
+    _follow_changes(entry)
     return True
+
+
+def _follow_changes(entry: WagoConfigEntry) -> None:
+    """Reload after changes and remove deleted groups and scenes from the lamps."""
+    known = dict(entry.subentries)
+    dali_started = entry.options.get(CONF_DALI, False)
+    lock = asyncio.Lock()
+
+    async def update(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
+        async with lock:
+            while deleted := known.keys() - entry.subentries.keys():
+                subentry = known.pop(deleted.pop())
+                ir.async_delete_issue(
+                    hass, DOMAIN, f"not_stored_{subentry.subentry_id}"
+                )
+                # With DALI switched off nothing may be sent to the lamps
+                if dali_started:
+                    await async_clear(entry.runtime_data, subentry)
+            await hass.config_entries.async_reload(entry.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(update))
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool:
@@ -106,6 +138,16 @@ def _register_devices(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
                 translation_placeholders={"number": str(lamp.number)},
                 via_device_id=devices[module.id].id,
             )
+    by_index = {module.index: devices[module.id] for module in hub.modules[1:]}
+    for subentry in entry.subentries.values():
+        module_device = by_index.get(subentry.data[CONF_MODULE])
+        registry.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            config_subentry_id=subentry.subentry_id,
+            identifiers=device_identifiers(entry, subentry),
+            name=subentry.title,
+            via_device_id=module_device.id if module_device else None,
+        )
 
 
 def _remove_replaced_entities(hass: HomeAssistant, entry: WagoConfigEntry) -> None:

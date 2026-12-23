@@ -14,9 +14,19 @@ Integration für WAGO-Feldbuskoppler der Serie 750 über Modbus TCP. Sie nutzt d
 
 Entitäten werden anhand der Position ihres Moduls erkannt. Haben sich die Module geändert, startet die Integration nicht, bis das unter „Neu konfigurieren“ bestätigt ist.
 
+## Gruppen und Szenen
+
+Ist DALI eingeschaltet, gibt es im Menü der Integration „Gruppe hinzufügen“ und „Szene hinzufügen“. Beide werden in den Lampen gespeichert, deshalb reagieren alle Lampen gleichzeitig. Pro DALI-Modul sind je 16 möglich.
+
+- **Szene:** Zuerst das Licht einstellen, dann die Szene hinzufügen. Gespeichert wird die aktuelle Helligkeit.
+- **Löschen:** Wird ein Eintrag gelöscht, verschwindet er auch aus den Lampen. Ist DALI dabei ausgeschaltet, bleibt er dort gespeichert.
+- **Schon vorhandene** Gruppen und Szenen erscheinen mit ihrer Nummer am DALI-Modul. Sie lassen sich benutzen und umbenennen, aber nicht über das Menü ändern oder löschen.
+- Kennen die Lampen einen Eintrag nicht mehr, erscheint ein Hinweis unter „Reparaturen“.
+
+Nach jedem Hinzufügen, Umbenennen oder Löschen verbindet sich die Integration neu. Ihre Geräte sind dann kurz nicht verfügbar.
+
 ## Noch offen
 
-- Gruppen und Szenen in Home Assistant anlegen
 - Einheiten und Umrechnung für analoge Werte und Zähler, Zähler mit Vorzeichen oder setzen
 - Aktionen: Lampe blinken lassen, neue Lampen suchen, Dimmzeit
 - Test an der echten Anlage
