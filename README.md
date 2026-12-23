@@ -34,6 +34,16 @@ Mit „Dimmer hinzufügen“ wird aus einem analogen Ausgang ein Licht. Einstell
 - **Dunkelster und hellster Wert:** Zahlen des Moduls, 32760 entspricht 10 V. Aus ist immer 0.
 - **Dimmkurve:** 1 ist gleichmäßig. Je höher die Zahl, desto feiner die Stufen bei dunklem Licht. Es ist dieselbe Formel wie in den OpenHAB-Skripten `wago_dimmerkurve*.js`, dort heißen die Werte `dimMin`, `dimMax` und `b`.
 
+## Taster und Licht
+
+Die Vorlage [taster_licht.yaml](blueprints/automation/wago750/taster_licht.yaml) verbindet Taster mit einem Licht: Kurz drücken schaltet, halten dimmt, doppelt drücken ist frei belegbar. Sie funktioniert mit Dimmern, DALI-Lampen und Gruppen.
+
+1. Den Ordner `blueprints/automation/wago750` nach `config/blueprints/automation/` kopieren.
+2. In den Optionen der Integration die Eingänge als Taster auswählen.
+3. Unter „Einstellungen → Automatisierungen & Szenen → Blueprints“ eine Automatisierung daraus erstellen und Taster und Licht auswählen.
+
+Ein kurzer Druck wirkt erst nach etwa einer halben Sekunde, weil so lange auf einen zweiten Druck gewartet wird.
+
 ## Gruppen und Szenen
 
 Ist DALI eingeschaltet, gibt es im Menü der Integration „Gruppe hinzufügen“ und „Szene hinzufügen“. Beide werden in den Lampen gespeichert, deshalb reagieren alle Lampen gleichzeitig. Pro DALI-Modul sind je 16 möglich.
