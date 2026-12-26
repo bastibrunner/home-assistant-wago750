@@ -14,6 +14,19 @@ Integration für WAGO-Feldbuskoppler der Serie 750 über Modbus TCP. Sie nutzt d
 
 Entitäten werden anhand der Position ihres Moduls erkannt. Haben sich die Module geändert, startet die Integration nicht, bis das unter „Neu konfigurieren“ bestätigt ist.
 
+## Installation
+
+Voraussetzungen: Home Assistant 2026.10 oder neuer und [HACS](https://hacs.xyz/docs/use/). Home Assistant muss den Koppler über Modbus TCP erreichen, normalerweise Port 502.
+
+1. In HACS oben rechts im Menü „Benutzerdefinierte Repositories“ öffnen, `https://github.com/bastibrunner/home-assistant-wago750` eintragen und als Typ „Integration“ wählen.
+2. „WAGO 750“ suchen, herunterladen und Home Assistant neu starten.
+3. Unter „Einstellungen → Geräte & Dienste → Integration hinzufügen“ „WAGO 750“ auswählen und die Adresse des Kopplers eintragen.
+4. In den Optionen der Integration die Eingänge auswählen, an denen Taster hängen.
+
+Ohne HACS: den Ordner `custom_components/wago750` nach `config/custom_components/` kopieren, neu starten und mit Schritt 3 weitermachen.
+
+Das Einrichten liest nur und schaltet nichts. Steuert ein anderes Programm wie OpenHAB dieselben Ausgänge, dort zuerst die Regeln dafür abschalten.
+
 ## Messwerte
 
 Mit „Messwert hinzufügen“ bekommt ein analoger Eingang oder ein Zähler Namen, Einheit und Umrechnung. Der Messwert ersetzt den Rohwert, und an der Steuerung wird nichts geändert.
@@ -67,7 +80,7 @@ In den Optionen lässt sich „Rollos regelmäßig anlernen“ einschalten: etwa
 | [bewegung_licht.yaml](blueprints/automation/wago750/bewegung_licht.yaml) | Bewegung schaltet für eine bestimmte Zeit an, nachts gedimmt |
 | [taster_rollo.yaml](blueprints/automation/wago750/taster_rollo.yaml) | Ein Druck fährt, der nächste hält an, der übernächste kehrt um |
 
-1. Den Ordner `blueprints/automation/wago750` nach `config/blueprints/automation/` kopieren.
+1. HACS bringt die Vorlagen nicht mit. Unter „Einstellungen → Automatisierungen & Szenen → Blueprints → Blueprint importieren“ die Adresse der Datei auf GitHub eintragen, zum Beispiel `https://github.com/bastibrunner/home-assistant-wago750/blob/main/blueprints/automation/wago750/taster_licht.yaml`.
 2. In den Optionen der Integration die Eingänge als Taster auswählen.
 3. Unter „Einstellungen → Automatisierungen & Szenen → Blueprints“ eine Automatisierung daraus erstellen.
 
@@ -121,8 +134,8 @@ Die mit ⚠️ markierten verlangen eine Bestätigung. Einstellungen und Nummern
 
 - Impulse an digitalen Eingängen zählen, zum Beispiel vom Gaszähler
 - Zählerstände setzen
-- Test an der echten Anlage, auch der Rollos und des Anlernens
-- Version 0.3.0 der Bibliothek veröffentlichen; bis dahin funktioniert nur der Entwicklungsaufbau unten
+- Test an der echten Anlage: Ein Rollo wurde gefahren, das Anlernen in der jetzigen Fassung noch nicht
+- Version 0.3.0 der Bibliothek veröffentlichen; bis dahin lässt sich die Integration nicht wie oben installieren, nur der Entwicklungsaufbau unten funktioniert
 
 ## Entwicklung
 
@@ -141,3 +154,7 @@ Home Assistant mit der Integration starten (`config/custom_components/wago750` m
 ```bash
 .venv/bin/hass -c config --skip-pip-packages python-750-plc
 ```
+
+## Lizenz
+
+[MIT](LICENSE)
