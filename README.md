@@ -135,7 +135,6 @@ Die mit ⚠️ markierten verlangen eine Bestätigung. Einstellungen und Nummern
 - Impulse an digitalen Eingängen zählen, zum Beispiel vom Gaszähler
 - Zählerstände setzen
 - Test an der echten Anlage: Ein Rollo wurde gefahren, das Anlernen in der jetzigen Fassung noch nicht
-- Version 0.3.0 der Bibliothek veröffentlichen; bis dahin lässt sich die Integration nicht wie oben installieren, nur der Entwicklungsaufbau unten funktioniert
 
 ## Entwicklung
 
