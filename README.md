@@ -48,12 +48,13 @@ Die Aktion `wago750.move_shutter` fährt auf eine Position und kann mit „Sperr
 
 ### Anlernen
 
-Der Knopf „Anlernen“ am Rollo misst die Laufzeiten. Das Rollo fährt dabei nach oben, zweimal ab und auf und danach zurück auf seine alte Position. Das dauert einige Minuten.
+Der Knopf „Anlernen“ am Rollo misst die Laufzeiten. Das Rollo fährt dabei nach oben, zwei- bis viermal ab und auf und danach zurück auf seine alte Position. Das dauert einige Minuten.
 
-- Erkannt wird, wann der Strom beim Start steigt und am Endschalter wieder fällt. Der Sensor darf also auch das ganze Haus messen, solange währenddessen kein anderes großes Gerät schaltet.
-- Weichen die beiden Messungen voneinander ab, bleiben die alten Laufzeiten, und unter „Reparaturen“ steht der Grund.
+- Erkannt wird, wann der Strom beim Start steigt und am Endschalter wieder fällt. Der Sensor darf also auch das ganze Haus messen. Geräte, die nur für einige Sekunden angehen, stören meistens nicht.
+- Gemessen wird, bis zwei Fahrten je Richtung übereinstimmen. Eine gestörte Fahrt wird wiederholt. Gelingt es nicht, bleiben die alten Laufzeiten, und unter „Reparaturen“ steht der Grund.
 - Jeder andere Befehl an das Rollo bricht das Anlernen ab.
-- Analoge Eingänge der WAGO werden dabei alle 100 ms ausgewertet. Andere Sensoren müssen mindestens etwa jede halbe Sekunde einen neuen Wert melden.
+- Analoge Eingänge der WAGO werden dabei alle 100 ms ausgewertet. Andere Sensoren dürfen langsamer sein, sollten aber alle ein bis zwei Sekunden einen Wert melden. Dann stimmt die Laufzeit auf ein bis zwei Sekunden.
+- Auch der Verbrauch des ganzen Hauses in Watt geht, zum Beispiel von einer Hausbatterie. Stromwandler für große Ströme sind oft zu ungenau: Ein Rollo braucht nur etwa 0,4 A.
 
 In den Optionen lässt sich „Rollos regelmäßig anlernen“ einschalten: etwa einmal im Monat, eines nach dem anderen, nur in einem Zeitfenster und nur, wenn die ausgewählten Personen weg sind.
 

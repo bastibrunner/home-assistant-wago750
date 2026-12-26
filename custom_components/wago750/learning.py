@@ -1,15 +1,19 @@
 """Learn how long shutters take, from the current of their motor.
 
 The end switch cuts off the motor at both ends. The sensor may also measure other devices,
-such as the whole house: only the step of the current when the motor starts and stops counts.
-Every direction is measured twice, and the times are only used if both agree.
+such as the whole house: the motor is the longest time with a higher current. Devices that
+switch on for some seconds only disturb a single drive, so every direction is measured until
+two drives agree.
 """
 
 import asyncio
+from collections import deque
 from collections.abc import Callable
+import contextlib
 from datetime import timedelta
+from itertools import pairwise
 import logging
-from statistics import mean, median
+from statistics import median
 
 from wg750xxx.core import ModbusError
 
@@ -41,19 +45,25 @@ _LOGGER = logging.getLogger(__name__)
 
 # Seconds
 SAMPLE_INTERVAL = 0.1
-QUIET_TIME = 3.0
-START_TIMEOUT = 5.0
-# The level is measured after the high current at the start
-SETTLE_TIME = 1.0
-LEVEL_TIME = 1.0
+QUIET_TIME = 12.0
+# Until then even a slow sensor shows the motor
+START_TIMEOUT = 8.0
 # So long the current has to stay low at the end
-END_TIME = 1.0
-SHORTEST_TRAVEL = 3.0
+END_TIME = 4.0
+# Whatever is shorter is another device
+SHORTEST_TRAVEL = 6.0
+# Values from which the median is taken, against single wrong ones
+SMOOTHING = 5
+# Part of the quiet time without other devices
+QUIET_SHARE = 0.6
 
-RUNS = 2
-# Both runs may differ by this share, but at least by this many seconds
+MIN_RUNS = 2
+MAX_RUNS = 4
+# Two drives may differ by this share, but at least by this many seconds
 TOLERANCE_SHARE = 0.05
 TOLERANCE = 1.0
+# Slow sensors add the time between two of their values, up to this limit
+MAX_REPORT_TIME = 2.5
 
 # Smallest step that can be a motor
 SMALLEST_STEP = {"A": 0.15, "mA": 150, "W": 30, "kW": 0.03}
@@ -74,6 +84,10 @@ class LearningError(Exception):
 
 class AbortedError(LearningError):
     """Someone has used the shutter meanwhile."""
+
+
+class _NoEndError(LearningError):
+    """The current has not dropped again."""
 
 
 def create_sampler(hass: HomeAssistant, entity_id: str) -> Sampler:
@@ -109,6 +123,67 @@ def create_sampler(hass: HomeAssistant, entity_id: str) -> Sampler:
     return sample
 
 
+class Detector:
+    """Finds the motor in the current during one drive."""
+
+    def __init__(self, quiet: list[float], smallest_step: float) -> None:
+        """Use the lower values before the drive, as another device may have been on."""
+        lower = sorted(quiet)[: max(round(len(quiet) * QUIET_SHARE), 1)]
+        self._base = median(lower)
+        noise = max(abs(value - self._base) for value in lower)
+        self._smallest = max(3 * noise, smallest_step)
+        self._raw: deque[float] = deque(maxlen=SMOOTHING)
+        self._samples: list[tuple[float, float]] = []
+
+    def add(self, time: float, value: float) -> bool:
+        """Add a value with the time since the start; True if the drive is over."""
+        self._raw.append(value)
+        self._samples.append((time, median(self._raw)))
+        if time < START_TIMEOUT:
+            return False
+        limit = self._limit()
+        for earlier, smoothed in reversed(self._samples):
+            if smoothed > limit:
+                return False
+            if time - earlier >= END_TIME:
+                return True
+        return False
+
+    def _limit(self) -> float:
+        """Return the current between a standing and a running motor."""
+        limit = self._base + self._smallest
+        if high := [value for _, value in self._samples if value > limit]:
+            limit = max(limit, (self._base + median(high)) / 2)
+        return limit
+
+    @property
+    def seconds(self) -> float | None:
+        """Longest time with a higher current, None if no motor was running."""
+        limit = self._limit()
+        longest = 0.0
+        begin: float | None = None
+        for time, value in self._samples:
+            if value <= limit:
+                begin = None
+                continue
+            if begin is None:
+                begin = time
+            longest = max(longest, time - begin)
+        return longest if longest >= SHORTEST_TRAVEL else None
+
+
+def agreeing(values: list[float], extra: float = 0) -> float | None:
+    """Return the mean of the two closest times, None if they differ too much."""
+    if len(values) < 2:
+        return None
+    ordered = sorted(values)
+    first, second = min(pairwise(ordered), key=lambda pair: pair[1] - pair[0])
+    result = (first + second) / 2
+    if second - first > max(TOLERANCE, TOLERANCE_SHARE * result) + extra:
+        return None
+    return result
+
+
 class _Measurement:
     """Measures the drives of one shutter."""
 
@@ -121,6 +196,15 @@ class _Measurement:
         unit = state.attributes.get("unit_of_measurement") if state else None
         self._smallest_step = SMALLEST_STEP.get(unit or "A", 0.15)
         self._command = shutter.command
+        self._sensor = sensor
+        self._hass = hass
+        # Times of the last values, to see how often the sensor reports
+        self._reports: list[float] = []
+
+    def _report_time(self) -> float:
+        """Return the usual time between two values of the sensor."""
+        gaps = [later - earlier for earlier, later in pairwise(self._reports)]
+        return min(median(gaps), MAX_REPORT_TIME) if gaps else 0
 
     async def _next(self) -> tuple[float, float]:
         """Wait for the next value and return it with its time."""
@@ -129,6 +213,10 @@ class _Measurement:
             raise AbortedError("aborted")
         if (value := self._sample()) is None:
             raise LearningError("no_value")
+        if (state := self._hass.states.get(self._sensor)) and (
+            not self._reports or state.last_reported_timestamp != self._reports[-1]
+        ):
+            self._reports.append(state.last_reported_timestamp)
         return self._loop.time(), value
 
     async def _collect(self, seconds: float) -> list[float]:
@@ -146,66 +234,53 @@ class _Measurement:
 
     async def run(self, direction: int) -> float | None:
         """Drive to an end and return the seconds, None if the motor did not start."""
-        quiet = await self._collect(QUIET_TIME)
-        base = median(quiet)
-        noise = max(abs(value - base) for value in quiet)
-        smallest = max(4 * noise, self._smallest_step)
+        detector = Detector(await self._collect(QUIET_TIME), self._smallest_step)
         self._command = await self._shutter.async_drive(direction)
         started = self._loop.time()
-
-        # Skip single values, which may be a disturbance
-        samples: list[tuple[float, float]] = []
-        rise: float | None = None
-        while rise is None:
-            samples.append(await self._next())
-            if all(value > base + smallest for _, value in samples[-2:]) and (
-                len(samples) > 1
-            ):
-                rise = samples[-2][0]
-            elif samples[-1][0] - started > START_TIMEOUT:
-                await self._stop()
-                return None
-        while samples[-1][0] < rise + SETTLE_TIME + LEVEL_TIME:
-            samples.append(await self._next())
-        level = median(value for time, value in samples if time >= rise + SETTLE_TIME)
-        half = base + (level - base) / 2
-        if level - base < smallest:
-            raise LearningError("unclear")
-        begin = next(time for time, value in samples if value > half)
-
-        low_since: float | None = None
-        while low_since is None or samples[-1][0] - low_since < END_TIME:
-            samples.append(await self._next())
-            time, value = samples[-1]
-            if value > half:
-                low_since = None
-            elif low_since is None:
-                low_since = time
+        while True:
+            time, value = await self._next()
+            if detector.add(time - started, value):
+                break
             if time - started > MAX_TRAVEL - 1:
-                raise LearningError("no_end")
+                await self._stop()
+                raise _NoEndError("no_end")
         await self._stop()
-        if low_since - begin < SHORTEST_TRAVEL:
-            raise LearningError("unclear")
-        return low_since - begin
+        return detector.seconds
+
+    async def _finish(self, direction: int) -> None:
+        """Drive to the end without measuring."""
+        self._command = await self._shutter.async_drive(direction)
+        await self._collect(MAX_TRAVEL - 1)
+        await self._stop()
 
     async def measure(self) -> dict[str, float]:
         """Return the times of both directions."""
         # At the upper end already, the motor does not start
-        await self.run(UP)
+        with contextlib.suppress(_NoEndError):
+            await self.run(UP)
         times: dict[int, list[float]] = {UP: [], DOWN: []}
-        for _ in range(RUNS):
+        for count in range(1, MAX_RUNS + 1):
+            problem = "no_current"
             for direction in (DOWN, UP):
-                if (seconds := await self.run(direction)) is None:
-                    raise LearningError("no_current")
-                times[direction].append(seconds)
-        for values in times.values():
-            allowed = max(TOLERANCE, TOLERANCE_SHARE * mean(values))
-            if max(values) - min(values) > allowed:
-                raise LearningError("unclear")
-        return {
-            CONF_UP_TIME: round(mean(times[UP]), 1),
-            CONF_DOWN_TIME: round(mean(times[DOWN]), 1),
-        }
+                try:
+                    seconds = await self.run(direction)
+                except _NoEndError:
+                    problem = "no_end"
+                    continue
+                if seconds is None:
+                    # Another device may have hidden the motor, so go on to the end
+                    await self._finish(direction)
+                else:
+                    times[direction].append(seconds)
+            if not times[UP] and not times[DOWN]:
+                raise LearningError(problem)
+            if count < MIN_RUNS:
+                continue
+            extra = self._report_time()
+            up, down = (agreeing(times[way], extra) for way in (UP, DOWN))
+            if up is not None and down is not None:
+                return {CONF_UP_TIME: round(up, 1), CONF_DOWN_TIME: round(down, 1)}
+        raise LearningError("unclear")
 
 
 async def async_learn(

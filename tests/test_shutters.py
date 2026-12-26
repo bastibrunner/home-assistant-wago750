@@ -85,6 +85,12 @@ async def motor(plc: WagoSimulator) -> AsyncGenerator[Motor]:
     assert not result.both
 
 
+REAL_TIMES = {
+    name: getattr(learning, name)
+    for name in ("START_TIMEOUT", "END_TIME", "SHORTEST_TRAVEL", "TOLERANCE")
+}
+
+
 @pytest.fixture(autouse=True)
 def fast(monkeypatch: pytest.MonkeyPatch) -> None:
     """Shorten all times."""
@@ -100,8 +106,6 @@ def fast(monkeypatch: pytest.MonkeyPatch) -> None:
         "SAMPLE_INTERVAL": 0.01,
         "QUIET_TIME": 0.1,
         "START_TIMEOUT": 0.3,
-        "SETTLE_TIME": 0.1,
-        "LEVEL_TIME": 0.1,
         "END_TIME": 0.1,
         "SHORTEST_TRAVEL": 0.3,
         "TOLERANCE": 0.15,
@@ -538,10 +542,18 @@ async def test_learn_fails(hass: HomeAssistant, sensor: Motor, set_up: SetUp) ->
     assert not any(real.coils)
     sensor.plc = real
 
-    # Another device starts during a drive
+    # Another device starts during every drive and stays on
     await press(hass, subentry_id)
-    await wait_for(lambda: sensor.plc.coils[DOWN] and sensor.position < 70)
-    sensor.load = 9
+    for relay in (DOWN, UP):
+        await wait_for(lambda relay=relay: sensor.plc.coils[relay])
+        if relay == DOWN:
+            await asyncio.sleep(0.3)
+            sensor.load += 9
+            async with asyncio.timeout(5):
+                while sensor.plc.coils[DOWN]:
+                    await asyncio.sleep(0.01)
+    await asyncio.sleep(0.3)
+    sensor.load += 9
     await finished(hass)
     assert issues.async_get_issue(*issue).translation_key == "learning_no_end"
     assert not any(real.coils)
@@ -558,6 +570,90 @@ async def test_learn_fails(hass: HomeAssistant, sensor: Motor, set_up: SetUp) ->
     await press(hass, subentry_id)
     await finished(hass)
     assert issues.async_get_issue(*issue) is None
+
+
+def drive(
+    motor: float, pulses: list[tuple[float, float]], step: float = 2.0
+) -> learning.Detector:
+    """Simulate the current of a drive; pulses are times of another device."""
+
+    def current(time: float) -> float:
+        other = any(start <= time < end for start, end in pulses)
+        running = 0.5 <= time < 0.5 + motor
+        return -0.3 + step * (running or other) + 0.1 * (round(time * 10) % 3 - 1)
+
+    detector = learning.Detector([current(i / 10 - 8) for i in range(80)], 0.15)
+    for i in range(400):
+        if detector.add(i / 10, current(i / 10)):
+            break
+    return detector
+
+
+@pytest.mark.parametrize(
+    "pulses",
+    [
+        [],
+        [(-4, -1.5)],  # before the drive
+        [(-2, 1)],  # while the motor starts
+        [(8, 10.5)],
+        [(21.5, 24)],  # shortly after the end
+    ],
+)
+def test_other_device(pulses: list[tuple[float, float]], real_times: None) -> None:
+    """Another device that needs as much current for some seconds does not matter."""
+    assert drive(20, pulses).seconds == pytest.approx(20, abs=0.7)
+
+
+def test_only_other_device(real_times: None) -> None:
+    """At an end the motor does not start; another device is not mistaken for it."""
+    assert drive(0, [(-6, -3.5), (1, 4)]).seconds is None
+
+
+def test_slow_power_sensor(real_times: None) -> None:
+    """The consumption of a house every two seconds is enough."""
+
+    def power(time: float) -> float:
+        reported = time // 2 * 2
+        noise = (-12, 9, 3, -5, 14, 0, -8)[int(reported // 2) % 7]
+        return 590 + noise + 95 * (2 <= reported < 22)
+
+    detector = learning.Detector([power(i / 10 - 12) for i in range(120)], 30)
+    for i in range(400):
+        if detector.add(i / 10, power(i / 10)):
+            break
+    assert detector.seconds == pytest.approx(20, abs=2)
+
+
+async def test_disturbed_drive(
+    hass: HomeAssistant, sensor: Motor, set_up: SetUp
+) -> None:
+    """A single drive without a result is repeated."""
+    entry = await set_up()
+    subentry_id = await add(hass, entry, times=False, current_sensor=SENSOR)
+    await press(hass, subentry_id)
+    await wait_for(lambda: sensor.plc.coils[DOWN])
+    await asyncio.sleep(0.3)
+    sensor.load = 9
+    await finished(hass)
+    times = entry.subentries[subentry_id].data
+    assert times["up_time"] == pytest.approx(1.0, abs=0.1)
+    assert times["down_time"] == pytest.approx(0.8, abs=0.1)
+    assert len([1 for relay, _ in sensor.starts if relay == DOWN]) == 3
+
+
+def test_agreeing(real_times: None) -> None:
+    """A single wrong drive is left out."""
+    assert learning.agreeing([20.0, 23.0, 20.4]) == pytest.approx(20.2)
+    assert learning.agreeing([20.0, 23.0]) is None
+    assert learning.agreeing([20.0, 23.0], 2.5) == pytest.approx(21.5)
+    assert learning.agreeing([20.0]) is None
+
+
+@pytest.fixture
+def real_times(monkeypatch: pytest.MonkeyPatch, fast: None) -> None:
+    """Undo the shortened times."""
+    for name, value in REAL_TIMES.items():
+        monkeypatch.setattr(learning, name, value)
 
 
 async def finished_or_idle(hass: HomeAssistant) -> None:
