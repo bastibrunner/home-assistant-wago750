@@ -1,4 +1,4 @@
-"""Digital outputs."""
+"""Digital outputs, except for the relays of shutters."""
 
 from typing import Any, override
 
@@ -10,6 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .entity import ChannelEntity, channels_of, command_errors
 from .hub import WagoConfigEntry
+from .shutters import find_shutter
 
 
 async def async_setup_entry(
@@ -21,6 +22,7 @@ async def async_setup_entry(
     async_add_entities(
         DigitalOutputEntity(entry, module, channel)
         for module, channel in channels_of(entry.runtime_data, DigitalOutput)
+        if find_shutter(entry, module, channel) is None
     )
 
 

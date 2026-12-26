@@ -66,7 +66,7 @@ class DaliLight[T: (Lamp, Group)](WagoEntity, LightEntity):
     ) -> None:
         """Create the entity; lamps are all that may belong to it."""
         super().__init__(entry, unique_id)
-        self._light = light
+        self.light: T = light
         self._possible_lamps = list(lamps)
         self._attr_device_info = device
 
@@ -74,19 +74,19 @@ class DaliLight[T: (Lamp, Group)](WagoEntity, LightEntity):
     @override
     def available(self) -> bool:
         """Whether at least one lamp answers."""
-        return super().available and any(lamp.available for lamp in self._light.lamps)
+        return super().available and any(lamp.available for lamp in self.light.lamps)
 
     @property
     @override
     def is_on(self) -> bool | None:
         """Last known state."""
-        return self._light.is_on
+        return self.light.is_on
 
     @property
     @override
     def brightness(self) -> int | None:
         """Last known brightness from 1 to 255."""
-        level = self._light.level
+        level = self.light.level
         return value_to_brightness(LEVELS, level) if level else None
 
     @override
@@ -95,21 +95,21 @@ class DaliLight[T: (Lamp, Group)](WagoEntity, LightEntity):
         with command_errors():
             if ATTR_BRIGHTNESS in kwargs:
                 level = round(brightness_to_value(LEVELS, kwargs[ATTR_BRIGHTNESS]))
-                await self._light.set_level(level)
+                await self.light.set_level(level)
             else:
-                await self._light.turn_on()
+                await self.light.turn_on()
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Switch off, within the fade time stored in the lamps."""
         with command_errors():
-            await self._light.set_level(0)
+            await self.light.set_level(0)
 
     @override
     async def async_added_to_hass(self) -> None:
         """Follow the brightness and whether the lamps answer."""
         await super().async_added_to_hass()
-        self.async_on_remove(self._light.subscribe(self._changed))
+        self.async_on_remove(self.light.subscribe(self._changed))
         for lamp in self._possible_lamps:
             self.async_on_remove(lamp.subscribe_status(self._changed))
 

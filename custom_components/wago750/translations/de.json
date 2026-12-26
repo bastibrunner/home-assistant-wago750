@@ -44,18 +44,27 @@
           "buttons": "Eingänge mit Tastern",
           "immediate": "Taster ohne Doppeldruck",
           "inverted": "Umgekehrte Eingänge",
-          "dali": "DALI steuern"
+          "dali": "DALI steuern",
+          "auto_learn": "Rollos regelmäßig anlernen",
+          "persons": "Nur wenn diese Personen weg sind",
+          "learn_from": "Frühestens um",
+          "learn_to": "Spätestens um"
         },
         "data_description": {
           "buttons": "Position des Moduls (Typ): Eingang, gezählt wie in der Bibliothek. Diese Eingänge melden Tastendrücke statt an und aus.",
           "immediate": "Diese Taster melden einen kurzen Druck sofort beim Loslassen, statt eine halbe Sekunde auf einen zweiten zu warten. Doppelt drücken erkennen sie dafür nicht. Sie müssen auch oben ausgewählt sein.",
           "inverted": "Für Kontakte, die beim Drücken öffnen: An und aus sind vertauscht. Gilt für Taster und für einfache Eingänge.",
-          "dali": "Nur einschalten, wenn kein anderes Programm wie OpenHAB das DALI-Modul benutzt. Auch das Lesen sendet Befehle an die Lampen."
+          "dali": "Nur einschalten, wenn kein anderes Programm wie OpenHAB das DALI-Modul benutzt. Auch das Lesen sendet Befehle an die Lampen.",
+          "auto_learn": "Misst etwa einmal im Monat, wie lange die Rollos mit Stromsensor brauchen. Dabei fährt eines nach dem anderen mehrmals auf und zu.",
+          "persons": "Handys, die oft zu Hause bleiben, hier weglassen.",
+          "learn_to": "Danach beginnt kein weiteres Rollo mehr."
         }
       }
     },
     "error": {
-      "no_button": "Nur Eingänge auswählen, die auch als Taster ausgewählt sind"
+      "no_button": "Nur Eingänge auswählen, die auch als Taster ausgewählt sind",
+      "no_person": "Mindestens eine Person auswählen",
+      "too_early": "Muss nach dem frühesten Zeitpunkt liegen"
     },
     "abort": {
       "not_loaded": "Zum Ändern der Optionen muss die Steuerung verbunden sein"
@@ -79,6 +88,17 @@
       },
       "ballast_failure": {
         "name": "Fehler am Vorschaltgerät"
+      }
+    },
+    "button": {
+      "find_lamps": {
+        "name": "Lampen suchen"
+      },
+      "assign_new_lamps": {
+        "name": "Neue Lampen anlernen"
+      },
+      "learn": {
+        "name": "Anlernen"
       }
     },
     "event": {
@@ -105,6 +125,9 @@
     "number": {
       "output": {
         "name": "Ausgang {number}"
+      },
+      "fade_time": {
+        "name": "Dimmzeit"
       }
     },
     "scene": {
@@ -135,6 +158,42 @@
     },
     "not_ready": {
       "message": "Die Steuerung ist nicht bereit: {error}"
+    },
+    "not_confirmed": {
+      "message": "Dabei kann etwas verloren gehen. Zum Ausführen die Bestätigung einschalten."
+    },
+    "no_lamp": {
+      "message": "{entity} ist keine DALI-Lampe"
+    },
+    "wrong_limits": {
+      "message": "Die Mindesthelligkeit muss mindestens {lowest} % und darf höchstens die Höchsthelligkeit sein"
+    },
+    "unknown_lamp": {
+      "message": "Es gibt keine Lampe mit der Nummer {number}"
+    },
+    "number_in_use": {
+      "message": "Die Nummer {number} gehört schon zu einer Lampe. Ist diese nicht mehr vorhanden, zuerst ihr Gerät löschen."
+    },
+    "not_loaded": {
+      "message": "Die Steuerung ist nicht verbunden"
+    },
+    "dali_off": {
+      "message": "DALI ist in den Optionen ausgeschaltet"
+    },
+    "no_dali_module": {
+      "message": "Das ausgewählte Gerät ist kein DALI-Modul"
+    },
+    "shutter_locked": {
+      "message": "{entity} fährt nicht herunter, weil der Kontakt offen oder sein Zustand nicht bekannt ist"
+    },
+    "position_unknown": {
+      "message": "{entity} kann nur ganz auf und zu fahren, bis die Laufzeiten bekannt sind"
+    },
+    "already_learning": {
+      "message": "{entity} wird schon angelernt"
+    },
+    "no_shutter": {
+      "message": "{entity} ist kein Rollo dieser Integration"
     }
   },
   "config_subentries": {
@@ -340,12 +399,98 @@
         "no_channel": "Es gibt keinen freien analogen Ausgang",
         "reconfigure_successful": "Die Änderung wurde gespeichert"
       }
+    },
+    "shutter": {
+      "entry_type": "Rollo",
+      "initiate_flow": {
+        "user": "Rollo hinzufügen",
+        "reconfigure": "Rollo ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Rollo hinzufügen",
+          "description": "Macht aus zwei Relais ein Rollo mit Position. Die Relais sind danach nicht mehr einzeln schaltbar.",
+          "data": {
+            "name": "Name",
+            "up": "Relais für auf",
+            "down": "Relais für ab",
+            "up_time": "Laufzeit auf",
+            "down_time": "Laufzeit ab",
+            "contact": "Sperrkontakt",
+            "current_sensor": "Stromsensor",
+            "learn": "Jetzt anlernen"
+          },
+          "data_description": {
+            "up": "Position des Moduls (Typ): Ausgang, gezählt wie in der Bibliothek.",
+            "up_time": "Sekunden von ganz unten bis ganz oben. Ohne Laufzeiten fährt das Rollo nur ganz auf und zu.",
+            "down_time": "Sekunden von ganz oben bis ganz unten.",
+            "contact": "Tür oder Fenster. Ist der Kontakt offen, fährt das Rollo nicht herunter.",
+            "current_sensor": "Misst beim Anlernen, wann der Motor läuft. Mehrere Rollos dürfen denselben benutzen.",
+            "learn": "Das Rollo fährt sofort mehrmals ganz auf und zu und misst dabei die Laufzeiten. Das dauert einige Minuten."
+          }
+        },
+        "reconfigure": {
+          "title": "Rollo ändern",
+          "description": "Macht aus zwei Relais ein Rollo mit Position. Die Relais sind danach nicht mehr einzeln schaltbar.",
+          "data": {
+            "name": "Name",
+            "up": "Relais für auf",
+            "down": "Relais für ab",
+            "up_time": "Laufzeit auf",
+            "down_time": "Laufzeit ab",
+            "contact": "Sperrkontakt",
+            "current_sensor": "Stromsensor"
+          },
+          "data_description": {
+            "up": "Position des Moduls (Typ): Ausgang, gezählt wie in der Bibliothek.",
+            "up_time": "Sekunden von ganz unten bis ganz oben. Ohne Laufzeiten fährt das Rollo nur ganz auf und zu.",
+            "down_time": "Sekunden von ganz oben bis ganz unten.",
+            "contact": "Tür oder Fenster. Ist der Kontakt offen, fährt das Rollo nicht herunter.",
+            "current_sensor": "Misst beim Anlernen, wann der Motor läuft. Mehrere Rollos dürfen denselben benutzen."
+          }
+        }
+      },
+      "error": {
+        "no_name": "Bitte einen Namen eingeben",
+        "same": "Beide Richtungen brauchen ein eigenes Relais",
+        "both_times": "Beide Laufzeiten angeben oder keine",
+        "needs_sensor": "Zum Anlernen wird ein Stromsensor gebraucht"
+      },
+      "abort": {
+        "not_loaded": "Die Steuerung muss verbunden sein",
+        "no_channel": "Es gibt keine zwei freien digitalen Ausgänge",
+        "reconfigure_successful": "Die Änderung wurde gespeichert"
+      }
     }
   },
   "issues": {
     "not_stored": {
       "title": "{name} ist nicht in den Lampen gespeichert",
       "description": "Die Lampen kennen {name} nicht mehr. Vielleicht hat ein anderes Programm den Eintrag gelöscht. In der Integration WAGO 750 neu konfigurieren, um ihn wieder zu speichern, oder dort löschen."
+    },
+    "learning_no_current": {
+      "title": "{name} konnte nicht angelernt werden",
+      "description": "Der Stromsensor hat keinen Motor erkannt. Vielleicht misst er eine andere Phase, oder der Motor braucht zu wenig Strom. Die bisherigen Laufzeiten gelten weiter. Mit „Anlernen“ am Rollo noch einmal versuchen oder die Zeiten von Hand eintragen."
+    },
+    "learning_no_end": {
+      "title": "{name} konnte nicht angelernt werden",
+      "description": "Der Strom ist am Ende der Fahrt nicht abgefallen. Vielleicht lief gleichzeitig ein anderes Gerät an. Die bisherigen Laufzeiten gelten weiter. Mit „Anlernen“ am Rollo noch einmal versuchen oder die Zeiten von Hand eintragen."
+    },
+    "learning_unclear": {
+      "title": "{name} konnte nicht angelernt werden",
+      "description": "Die Messungen stimmen nicht überein. Vielleicht hat ein anderes Gerät gestört, oder der Stromsensor meldet zu selten neue Werte. Die bisherigen Laufzeiten gelten weiter. Mit „Anlernen“ am Rollo noch einmal versuchen oder die Zeiten von Hand eintragen."
+    },
+    "learning_no_value": {
+      "title": "{name} konnte nicht angelernt werden",
+      "description": "Der Stromsensor hat keinen Wert geliefert. Die bisherigen Laufzeiten gelten weiter. Mit „Anlernen“ am Rollo noch einmal versuchen oder die Zeiten von Hand eintragen."
+    },
+    "learning_locked": {
+      "title": "{name} konnte nicht angelernt werden",
+      "description": "Der Sperrkontakt ist offen oder sein Zustand nicht bekannt. Die bisherigen Laufzeiten gelten weiter. Mit „Anlernen“ am Rollo noch einmal versuchen oder die Zeiten von Hand eintragen."
+    },
+    "learning_connection": {
+      "title": "{name} konnte nicht angelernt werden",
+      "description": "Die Verbindung zur Steuerung wurde unterbrochen. Die bisherigen Laufzeiten gelten weiter. Mit „Anlernen“ am Rollo noch einmal versuchen oder die Zeiten von Hand eintragen."
     }
   },
   "selector": {
@@ -369,6 +514,198 @@
         "step": "Fester Wert pro Schritt oder Impuls (Temperaturmodule, Zähler)",
         "full": "Ganzer Bereich des Moduls, zum Beispiel 0–10 V oder 0–20 mA",
         "live_zero": "4–20 mA an einem Modul für 0–20 mA"
+      }
+    }
+  },
+  "services": {
+    "blink": {
+      "name": "Blinken lassen",
+      "description": "Lässt eine DALI-Lampe oder -Gruppe blinken, um sie zu finden. Solange reagiert keine andere DALI-Lampe.",
+      "fields": {
+        "times": {
+          "name": "Anzahl",
+          "description": "Wie oft geblinkt wird, etwa einmal pro Sekunde."
+        }
+      }
+    },
+    "get_lamp_info": {
+      "name": "Lampe auslesen",
+      "description": "Liest Einstellungen, Zustand und Gerätedaten einer DALI-Lampe."
+    },
+    "set_lamp_settings": {
+      "name": "Lampe einstellen",
+      "description": "Speichert Einstellungen in einer DALI-Lampe. Nur die angegebenen werden geändert.",
+      "fields": {
+        "fade_time": {
+          "name": "Dimmzeit",
+          "description": "Dauer bis zur neuen Helligkeit. Die Lampe kennt 16 Werte und nimmt den nächstliegenden."
+        },
+        "fade_rate": {
+          "name": "Dimmgeschwindigkeit",
+          "description": "Stufen pro Sekunde beim schrittweisen Dimmen."
+        },
+        "min_brightness": {
+          "name": "Mindesthelligkeit",
+          "description": "Dunkler wird die Lampe nicht, solange sie an ist."
+        },
+        "max_brightness": {
+          "name": "Höchsthelligkeit",
+          "description": "Heller wird die Lampe nicht."
+        },
+        "power_on_brightness": {
+          "name": "Helligkeit nach Stromausfall",
+          "description": "0 lässt die Lampe aus."
+        },
+        "power_on_last_brightness": {
+          "name": "Nach Stromausfall wie zuvor",
+          "description": "Statt einer festen Helligkeit gilt die letzte vor dem Ausfall."
+        },
+        "bus_failure_brightness": {
+          "name": "Helligkeit bei gestörtem DALI-Bus",
+          "description": "0 schaltet die Lampe dann aus."
+        },
+        "bus_failure_keep_brightness": {
+          "name": "Bei gestörtem DALI-Bus nichts ändern",
+          "description": "Statt einer festen Helligkeit bleibt die Lampe, wie sie ist."
+        }
+      }
+    },
+    "reset_lamp": {
+      "name": "Lampe zurücksetzen",
+      "description": "Löscht alle Einstellungen, Gruppen und Szenen einer DALI-Lampe. Ihre Nummer bleibt, und sie geht auf volle Helligkeit.",
+      "fields": {
+        "confirm": {
+          "name": "Bestätigung",
+          "description": "Muss eingeschaltet sein, weil dabei etwas verloren gehen kann."
+        }
+      }
+    },
+    "find_lamps": {
+      "name": "Lampen suchen",
+      "description": "Sucht DALI-Lampen, die schon eine Nummer haben, aber noch nicht bekannt sind.",
+      "fields": {
+        "device_id": {
+          "name": "DALI-Modul",
+          "description": "Das Modul, an dem die Lampen angeschlossen sind."
+        }
+      }
+    },
+    "assign_new_lamps": {
+      "name": "Neue Lampen anlernen",
+      "description": "Gibt allen DALI-Lampen ohne Nummer eine freie. Andere Lampen bleiben unverändert. Währenddessen lässt sich kein DALI-Licht schalten.",
+      "fields": {
+        "device_id": {
+          "name": "DALI-Modul",
+          "description": "Das Modul, an dem die Lampen angeschlossen sind."
+        },
+        "light_up": {
+          "name": "Lampen aufleuchten lassen",
+          "description": "Jede Lampe geht auf volle Helligkeit, sobald sie ihre Nummer hat."
+        }
+      }
+    },
+    "change_number": {
+      "name": "Nummer ändern",
+      "description": "Gibt einer DALI-Lampe eine andere, freie Nummer. Name, Raum, Gruppen und Szenen bleiben erhalten.",
+      "fields": {
+        "device_id": {
+          "name": "DALI-Modul",
+          "description": "Das Modul, an dem die Lampen angeschlossen sind."
+        },
+        "number": {
+          "name": "Nummer",
+          "description": "Bisherige Nummer der Lampe, 0 bis 63."
+        },
+        "new_number": {
+          "name": "Neue Nummer",
+          "description": "Eine freie Nummer, 0 bis 63."
+        }
+      }
+    },
+    "separate_lamps": {
+      "name": "Lampen mit gleicher Nummer trennen",
+      "description": "Gibt allen DALI-Lampen, die sich eine Nummer teilen, neue Nummern.",
+      "fields": {
+        "device_id": {
+          "name": "DALI-Modul",
+          "description": "Das Modul, an dem die Lampen angeschlossen sind."
+        },
+        "number": {
+          "name": "Nummer",
+          "description": "Bisherige Nummer der Lampe, 0 bis 63."
+        },
+        "light_up": {
+          "name": "Lampen aufleuchten lassen",
+          "description": "Jede Lampe geht auf volle Helligkeit, sobald sie ihre Nummer hat."
+        },
+        "confirm": {
+          "name": "Bestätigung",
+          "description": "Muss eingeschaltet sein, weil dabei etwas verloren gehen kann."
+        }
+      }
+    },
+    "reassign_all_lamps": {
+      "name": "Alle Lampen neu nummerieren",
+      "description": "Gibt allen DALI-Lampen neue Nummern in zufälliger Reihenfolge. Namen und Räume in Home Assistant gehören danach zu anderen Lampen.",
+      "fields": {
+        "device_id": {
+          "name": "DALI-Modul",
+          "description": "Das Modul, an dem die Lampen angeschlossen sind."
+        },
+        "light_up": {
+          "name": "Lampen aufleuchten lassen",
+          "description": "Jede Lampe geht auf volle Helligkeit, sobald sie ihre Nummer hat."
+        },
+        "confirm": {
+          "name": "Bestätigung",
+          "description": "Muss eingeschaltet sein, weil dabei etwas verloren gehen kann."
+        }
+      }
+    },
+    "delete_number": {
+      "name": "Nummer löschen",
+      "description": "Nimmt einer DALI-Lampe ihre Nummer. Sie lässt sich erst wieder einzeln schalten, wenn sie neu angelernt ist.",
+      "fields": {
+        "device_id": {
+          "name": "DALI-Modul",
+          "description": "Das Modul, an dem die Lampen angeschlossen sind."
+        },
+        "number": {
+          "name": "Nummer",
+          "description": "Bisherige Nummer der Lampe, 0 bis 63."
+        },
+        "confirm": {
+          "name": "Bestätigung",
+          "description": "Muss eingeschaltet sein, weil dabei etwas verloren gehen kann."
+        }
+      }
+    },
+    "delete_all_numbers": {
+      "name": "Alle Nummern löschen",
+      "description": "Nimmt allen DALI-Lampen ihre Nummer. Keine lässt sich mehr einzeln schalten, bis sie neu angelernt ist.",
+      "fields": {
+        "device_id": {
+          "name": "DALI-Modul",
+          "description": "Das Modul, an dem die Lampen angeschlossen sind."
+        },
+        "confirm": {
+          "name": "Bestätigung",
+          "description": "Muss eingeschaltet sein, weil dabei etwas verloren gehen kann."
+        }
+      }
+    },
+    "move_shutter": {
+      "name": "Rollo fahren",
+      "description": "Fährt ein Rollo auf eine Position, auf Wunsch auch bei offenem Sperrkontakt.",
+      "fields": {
+        "position": {
+          "name": "Position",
+          "description": "0 ist geschlossen, 100 offen."
+        },
+        "ignore_contact": {
+          "name": "Sperre ignorieren",
+          "description": "Fährt auch herunter, wenn der Sperrkontakt offen ist."
+        }
       }
     }
   }

@@ -17,28 +17,37 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TimeSelector,
 )
 
 from .const import (
+    CONF_AUTO_LEARN,
     CONF_BUTTONS,
     CONF_DALI,
+    CONF_FROM,
     CONF_IMMEDIATE,
     CONF_INVERTED,
     CONF_MODULES,
+    CONF_PERSONS,
+    CONF_TO,
     DOMAIN,
     SUBENTRY_DIMMER,
     SUBENTRY_GROUP,
     SUBENTRY_READING,
     SUBENTRY_SCENE,
+    SUBENTRY_SHUTTER,
 )
 from .dimmers import DimmerFlow
 from .entity import channels_of
 from .hub import WagoConfigEntry, async_read_modules, input_key
 from .readings import ReadingFlow
+from .shutters import ShutterFlow
 from .stored import GroupFlow, SceneFlow
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,6 +82,7 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
         return {
             SUBENTRY_READING: ReadingFlow,
             SUBENTRY_DIMMER: DimmerFlow,
+            SUBENTRY_SHUTTER: ShutterFlow,
             SUBENTRY_GROUP: GroupFlow,
             SUBENTRY_SCENE: SceneFlow,
         }
@@ -153,9 +163,14 @@ class WagoOptionsFlow(OptionsFlow):
             return self.async_abort(reason="not_loaded")
         errors: dict[str, str] = {}
         if user_input is not None:
-            if set(user_input[CONF_IMMEDIATE]) <= set(user_input[CONF_BUTTONS]):
+            if not set(user_input[CONF_IMMEDIATE]) <= set(user_input[CONF_BUTTONS]):
+                errors[CONF_IMMEDIATE] = "no_button"
+            elif user_input[CONF_AUTO_LEARN] and not user_input[CONF_PERSONS]:
+                errors[CONF_PERSONS] = "no_person"
+            elif user_input[CONF_FROM] >= user_input[CONF_TO]:
+                errors[CONF_TO] = "too_early"
+            else:
                 return self.async_create_entry(data=user_input)
-            errors[CONF_IMMEDIATE] = "no_button"
         inputs = [
             SelectOptionDict(
                 value=input_key(module, channel),
@@ -174,6 +189,12 @@ class WagoOptionsFlow(OptionsFlow):
                 probatio.Required(CONF_IMMEDIATE, default=[]): choice,
                 probatio.Required(CONF_INVERTED, default=[]): choice,
                 probatio.Required(CONF_DALI, default=False): BooleanSelector(),
+                probatio.Required(CONF_AUTO_LEARN, default=False): BooleanSelector(),
+                probatio.Required(CONF_PERSONS, default=[]): EntitySelector(
+                    EntitySelectorConfig(domain="person", multiple=True)
+                ),
+                probatio.Required(CONF_FROM, default="10:00:00"): TimeSelector(),
+                probatio.Required(CONF_TO, default="15:00:00"): TimeSelector(),
             }
         )
         return self.async_show_form(

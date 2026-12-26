@@ -1,18 +1,31 @@
 """WAGO 750 fieldbus couplers in Home Assistant."""
 
 import asyncio
+import contextlib
+from typing import Any
 
-from wg750xxx.core import ButtonInput, DaliError, DigitalInput, ModbusError
+from wg750xxx.core import (
+    ButtonInput,
+    DaliError,
+    DaliModule,
+    DigitalInput,
+    DigitalOutput,
+    ModbusError,
+    Module,
+)
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import (
+    config_validation as cv,
     device_registry as dr,
     entity_registry as er,
     issue_registry as ir,
 )
+from homeassistant.helpers.typing import ConfigType
 
+from .actions import async_register_actions
 from .const import (
     CONF_DALI,
     CONF_MODULES,
@@ -20,14 +33,26 @@ from .const import (
     SUBENTRY_DIMMER,
     SUBENTRY_GROUP,
     SUBENTRY_READING,
+    SUBENTRY_SHUTTER,
 )
-from .entity import dali_modules, device_identifiers
+from .entity import channels_of, dali_modules, device_identifiers
 from .hub import WagoConfigEntry, create_hub, describe_modules
+from .learning import async_setup_learning
 from .readings import find_reading
+from .shutters import (
+    TIMES,
+    async_close_shutters,
+    async_create_shutters,
+    async_forget_shutters,
+    find_shutter,
+    shutters_of,
+)
 from .stored import CONF_MODULE, async_clear, check_subentries
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.COVER,
     Platform.EVENT,
     Platform.LIGHT,
     Platform.NUMBER,
@@ -35,6 +60,15 @@ PLATFORMS = [
     Platform.SENSOR,
     Platform.SWITCH,
 ]
+
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions."""
+    async_register_actions(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool:
@@ -50,12 +84,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool
                 await dali.start()
         entry.runtime_data = hub
         _register_devices(hass, entry)
+        if entry.options.get(CONF_DALI, False):
+            for module, dali in dali_modules(hub):
+                await _read_version(hass, entry, module, dali)
         _remove_replaced_entities(hass, entry)
+        await async_create_shutters(hass, entry)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         if entry.options.get(CONF_DALI, False):
             for dali in hub.dali:
                 check_subentries(hass, entry, SUBENTRY_GROUP, dali)
     except (ModbusError, DaliError) as e:
+        await async_close_shutters(hass, entry)
         await hub.stop()
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
@@ -64,6 +103,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool
         ) from e
     except ValueError as e:
         # The ids contain the position of the modules and would belong to other channels
+        await async_close_shutters(hass, entry)
         await hub.stop()
         raise ConfigEntryError(
             translation_domain=DOMAIN,
@@ -71,15 +111,43 @@ async def async_setup_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool
             translation_placeholders={"error": str(e)},
         ) from e
     except BaseException:
+        await async_close_shutters(hass, entry)
         await hub.stop()
         raise
 
     async def stop(_: Event) -> None:
+        await async_close_shutters(hass, entry)
         await hub.stop()
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
     _follow_changes(entry)
+    async_setup_learning(hass, entry)
     return True
+
+
+def _settings(entry: WagoConfigEntry) -> dict[str, Any]:
+    """Return everything that needs a reload to take effect.
+
+    The times of shutters do not, so that learning does not stop the other shutters.
+    """
+    return {
+        "title": entry.title,
+        "data": dict(entry.data),
+        "options": dict(entry.options),
+        "subentries": {
+            key: (
+                subentry.title,
+                {
+                    name: value
+                    for name, value in subentry.data.items()
+                    if name not in TIMES
+                }
+                if subentry.subentry_type == SUBENTRY_SHUTTER
+                else dict(subentry.data),
+            )
+            for key, subentry in entry.subentries.items()
+        },
+    }
 
 
 def _follow_changes(entry: WagoConfigEntry) -> None:
@@ -87,6 +155,7 @@ def _follow_changes(entry: WagoConfigEntry) -> None:
     known = dict(entry.subentries)
     dali_started = entry.options.get(CONF_DALI, False)
     lock = asyncio.Lock()
+    settings = _settings(entry)
 
     async def update(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
         async with lock:
@@ -95,9 +164,16 @@ def _follow_changes(entry: WagoConfigEntry) -> None:
                 ir.async_delete_issue(
                     hass, DOMAIN, f"not_stored_{subentry.subentry_id}"
                 )
+                ir.async_delete_issue(
+                    hass, DOMAIN, f"learning_failed_{subentry.subentry_id}"
+                )
                 # With DALI switched off nothing may be sent to the lamps
                 if dali_started:
                     await async_clear(entry.runtime_data, subentry)
+            if _settings(entry) == settings:
+                for key, shutter in shutters_of(hass, entry).items():
+                    shutter.set_subentry(entry.subentries[key])
+                return
             await hass.config_entries.async_reload(entry.entry_id)
 
     entry.async_on_unload(entry.add_update_listener(update))
@@ -106,8 +182,14 @@ def _follow_changes(entry: WagoConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool:
     """Remove the entities and close the connection."""
     if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        await async_close_shutters(hass, entry)
         await entry.runtime_data.stop()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
+    """Delete the stored positions of the shutters."""
+    await async_forget_shutters(hass, entry)
 
 
 def _register_devices(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
@@ -158,6 +240,41 @@ def _register_devices(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
         )
 
 
+async def _read_version(
+    hass: HomeAssistant, entry: WagoConfigEntry, module: Module, dali: DaliModule
+) -> None:
+    """Show the version of a DALI module; without an answer it is left out."""
+    registry = dr.async_get(hass)
+    device = registry.async_get_device_by_identifier(
+        next(iter(device_identifiers(entry, module))), entry.entry_id
+    )
+    with contextlib.suppress(DaliError):
+        version = await dali.setup.query_version()
+        if device is not None:
+            registry.async_update_device(
+                device.id,
+                sw_version=str(version.software),
+                hw_version=str(version.hardware),
+            )
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: WagoConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow to delete devices that are gone, such as lamps with another number now."""
+    hub = entry.runtime_data
+    used = {(DOMAIN, entry.entry_id)}
+    for module in hub.modules:
+        used |= device_identifiers(entry, module)
+    for subentry in entry.subentries.values():
+        used |= device_identifiers(entry, subentry)
+    for _, dali in dali_modules(hub):
+        for lamp in dali.lamps.values():
+            if lamp.available:
+                used |= device_identifiers(entry, lamp)
+    return not used & device.identifiers
+
+
 def _remove_replaced_entities(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
     """Remove entities whose channel is shown in another way now."""
     registry = er.async_get(hass)
@@ -185,3 +302,11 @@ def _remove_replaced_entities(hass: HomeAssistant, entry: WagoConfigEntry) -> No
                     platform, DOMAIN, unique_id
                 ):
                     registry.async_remove(entity_id)
+    # Single relays of a shutter could be switched on at the same time
+    for module, output in channels_of(entry.runtime_data, DigitalOutput):
+        if find_shutter(entry, module, output) and (
+            entity_id := registry.async_get_entity_id(
+                Platform.SWITCH, DOMAIN, f"{entry.entry_id}_{output.id}"
+            )
+        ):
+            registry.async_remove(entity_id)

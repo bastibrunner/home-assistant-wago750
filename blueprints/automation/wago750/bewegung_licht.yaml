@@ -1,0 +1,141 @@
+blueprint:
+  name: "WAGO 750: Bewegungsmelder schaltet Licht"
+  description: >-
+    Bewegung schaltet das Licht für eine bestimmte Zeit an, im Nachtmodus gedimmt. Jede weitere
+    Bewegung startet die Zeit neu. War das Licht schon an, etwa durch einen Taster, geschieht
+    nichts.
+  domain: automation
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    sensors:
+      name: Bewegungsmelder
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
+    light:
+      name: Licht
+      selector:
+        entity:
+          filter:
+            - domain:
+                - light
+                - switch
+    timer:
+      name: Timer
+      description: >-
+        Ein Timer-Helfer, für jedes Licht ein eigener. Solange er läuft, ist das Licht wegen der
+        Bewegung an. Denselben Timer auch in der Vorlage für den Taster auswählen.
+      selector:
+        entity:
+          filter:
+            - domain: timer
+    duration:
+      name: Dauer
+      default:
+        seconds: 40
+      selector:
+        duration:
+    dark:
+      name: Nur wenn
+      description: Bedingungen zum Einschalten, zum Beispiel dass die Sonne untergegangen ist.
+      default: []
+      selector:
+        condition:
+    brightness:
+      name: Helligkeit
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    night:
+      name: Nachtmodus
+      description: Ein Schalter-Helfer. Ist er an, gilt die Helligkeit für die Nacht.
+      default: []
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+    night_brightness:
+      name: Helligkeit im Nachtmodus
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+
+mode: queued
+
+triggers:
+  - trigger: state
+    id: motion
+    entity_id: !input sensors
+    from: "off"
+    to: "on"
+  - trigger: event
+    id: finished
+    event_type: timer.finished
+    event_data:
+      entity_id: !input timer
+  # Switched off by hand; the next motion must be able to switch it on again
+  - trigger: state
+    id: "off"
+    entity_id: !input light
+    to: "off"
+
+variables:
+  sensors: !input sensors
+  light: !input light
+  timer: !input timer
+  night: !input night
+  brightness: !input brightness
+  night_brightness: !input night_brightness
+
+actions:
+  - choose:
+      - conditions: >-
+          {{ (trigger.id == 'motion' and is_state(timer, 'active'))
+             or (trigger.id == 'finished' and is_state(light, 'on')
+                 and expand(sensors) | selectattr('state', 'eq', 'on') | list | count > 0) }}
+        sequence:
+          - action: timer.start
+            target:
+              entity_id: !input timer
+            data:
+              duration: !input duration
+
+      - conditions: "{{ trigger.id == 'finished' }}"
+        sequence:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: !input light
+
+      - conditions: "{{ trigger.id == 'off' }}"
+        sequence:
+          - action: timer.cancel
+            target:
+              entity_id: !input timer
+
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.id == 'motion' and is_state(light, 'off') }}"
+          - condition: and
+            conditions: !input dark
+        sequence:
+          - action: homeassistant.turn_on
+            target:
+              entity_id: !input light
+            data: >-
+              {{ {'brightness_pct': night_brightness if night | length > 0 and is_state(night, 'on')
+                                    else brightness}
+                 if light.startswith('light.') else {} }}
+          - action: timer.start
+            target:
+              entity_id: !input timer
+            data:
+              duration: !input duration

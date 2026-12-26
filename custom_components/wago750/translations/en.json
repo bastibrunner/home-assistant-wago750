@@ -44,18 +44,27 @@
           "buttons": "Inputs with buttons",
           "immediate": "Buttons without double tap",
           "inverted": "Inverted inputs",
-          "dali": "Control DALI"
+          "dali": "Control DALI",
+          "auto_learn": "Learn shutter times regularly",
+          "persons": "Only when these persons are away",
+          "learn_from": "Not before",
+          "learn_to": "Not after"
         },
         "data_description": {
           "buttons": "Position of the module (type): input, both counted as in the library. These inputs report gestures instead of on and off.",
           "immediate": "These buttons report a short press as soon as they are released, instead of waiting half a second for a second one. In return, they do not recognize double taps. They have to be selected above as well.",
           "inverted": "For contacts that open when pressed: on and off are swapped. Applies to buttons and to simple inputs.",
-          "dali": "Only switch this on if no other program, such as OpenHAB, uses the DALI module. Even reading sends commands to the lamps."
+          "dali": "Only switch this on if no other program, such as OpenHAB, uses the DALI module. Even reading sends commands to the lamps.",
+          "auto_learn": "Measures about once a month how long the shutters with a current sensor take. One after the other opens and closes several times.",
+          "persons": "Leave out phones that often stay at home.",
+          "learn_to": "No further shutter starts after this."
         }
       }
     },
     "error": {
-      "no_button": "Only select inputs that are also selected as buttons"
+      "no_button": "Only select inputs that are also selected as buttons",
+      "no_person": "Select at least one person",
+      "too_early": "Has to be after the earliest time"
     },
     "abort": {
       "not_loaded": "The coupler has to be connected to change the options"
@@ -79,6 +88,17 @@
       },
       "ballast_failure": {
         "name": "Ballast failure"
+      }
+    },
+    "button": {
+      "find_lamps": {
+        "name": "Find lamps"
+      },
+      "assign_new_lamps": {
+        "name": "Set up new lamps"
+      },
+      "learn": {
+        "name": "Learn times"
       }
     },
     "event": {
@@ -105,6 +125,9 @@
     "number": {
       "output": {
         "name": "Output {number}"
+      },
+      "fade_time": {
+        "name": "Fade time"
       }
     },
     "scene": {
@@ -135,6 +158,42 @@
     },
     "not_ready": {
       "message": "The coupler is not ready: {error}"
+    },
+    "not_confirmed": {
+      "message": "Something may be lost. Switch on the confirmation to go ahead."
+    },
+    "no_lamp": {
+      "message": "{entity} is not a DALI lamp"
+    },
+    "wrong_limits": {
+      "message": "The lowest brightness has to be at least {lowest} % and not above the highest one"
+    },
+    "unknown_lamp": {
+      "message": "There is no lamp with the number {number}"
+    },
+    "number_in_use": {
+      "message": "The number {number} already belongs to a lamp. If that lamp is gone, delete its device first."
+    },
+    "not_loaded": {
+      "message": "The coupler is not connected"
+    },
+    "dali_off": {
+      "message": "DALI is switched off in the options"
+    },
+    "no_dali_module": {
+      "message": "The selected device is not a DALI module"
+    },
+    "shutter_locked": {
+      "message": "{entity} does not go down because its contact is open or in an unknown state"
+    },
+    "position_unknown": {
+      "message": "{entity} can only open and close completely until its times are known"
+    },
+    "already_learning": {
+      "message": "{entity} is already learning its times"
+    },
+    "no_shutter": {
+      "message": "{entity} is not a shutter of this integration"
     }
   },
   "config_subentries": {
@@ -340,12 +399,98 @@
         "no_channel": "There is no free analog output",
         "reconfigure_successful": "The change was stored"
       }
+    },
+    "shutter": {
+      "entry_type": "Shutter",
+      "initiate_flow": {
+        "user": "Add shutter",
+        "reconfigure": "Change shutter"
+      },
+      "step": {
+        "user": {
+          "title": "Add shutter",
+          "description": "Turns two relays into a shutter with a position. The relays can not be switched individually any more.",
+          "data": {
+            "name": "Name",
+            "up": "Relay for up",
+            "down": "Relay for down",
+            "up_time": "Time up",
+            "down_time": "Time down",
+            "contact": "Lock contact",
+            "current_sensor": "Current sensor",
+            "learn": "Learn times now"
+          },
+          "data_description": {
+            "up": "Position of the module (type): output, counted as in the library.",
+            "up_time": "Seconds from the lower to the upper end. Without times the shutter only opens and closes completely.",
+            "down_time": "Seconds from the upper to the lower end.",
+            "contact": "Door or window. While the contact is open, the shutter does not go down.",
+            "current_sensor": "Tells when the motor runs while learning. Several shutters may use the same one.",
+            "learn": "The shutter opens and closes completely several times right away to measure its times. This takes some minutes."
+          }
+        },
+        "reconfigure": {
+          "title": "Change shutter",
+          "description": "Turns two relays into a shutter with a position. The relays can not be switched individually any more.",
+          "data": {
+            "name": "Name",
+            "up": "Relay for up",
+            "down": "Relay for down",
+            "up_time": "Time up",
+            "down_time": "Time down",
+            "contact": "Lock contact",
+            "current_sensor": "Current sensor"
+          },
+          "data_description": {
+            "up": "Position of the module (type): output, counted as in the library.",
+            "up_time": "Seconds from the lower to the upper end. Without times the shutter only opens and closes completely.",
+            "down_time": "Seconds from the upper to the lower end.",
+            "contact": "Door or window. While the contact is open, the shutter does not go down.",
+            "current_sensor": "Tells when the motor runs while learning. Several shutters may use the same one."
+          }
+        }
+      },
+      "error": {
+        "no_name": "Please enter a name",
+        "same": "Each direction needs its own relay",
+        "both_times": "Enter both times or none",
+        "needs_sensor": "A current sensor is needed to learn the times"
+      },
+      "abort": {
+        "not_loaded": "The controller has to be connected",
+        "no_channel": "There are no two unused digital outputs",
+        "reconfigure_successful": "The change was saved"
+      }
     }
   },
   "issues": {
     "not_stored": {
       "title": "{name} is not stored in the lamps",
       "description": "The lamps do not know {name} any more. Another program may have deleted it. Reconfigure it in the WAGO 750 integration to store it again, or delete it there."
+    },
+    "learning_no_current": {
+      "title": "{name} could not learn its times",
+      "description": "The current sensor did not notice a motor. It may measure another phase, or the motor needs too little current. The previous times stay in use. Try again with “Learn times” at the shutter or enter the times by hand."
+    },
+    "learning_no_end": {
+      "title": "{name} could not learn its times",
+      "description": "The current did not drop at the end. Another device may have started at the same time. The previous times stay in use. Try again with “Learn times” at the shutter or enter the times by hand."
+    },
+    "learning_unclear": {
+      "title": "{name} could not learn its times",
+      "description": "The measurements do not agree. Another device may have interfered, or the current sensor reports new values too rarely. The previous times stay in use. Try again with “Learn times” at the shutter or enter the times by hand."
+    },
+    "learning_no_value": {
+      "title": "{name} could not learn its times",
+      "description": "The current sensor had no value. The previous times stay in use. Try again with “Learn times” at the shutter or enter the times by hand."
+    },
+    "learning_locked": {
+      "title": "{name} could not learn its times",
+      "description": "The lock contact is open or in an unknown state. The previous times stay in use. Try again with “Learn times” at the shutter or enter the times by hand."
+    },
+    "learning_connection": {
+      "title": "{name} could not learn its times",
+      "description": "The connection to the controller was lost. The previous times stay in use. Try again with “Learn times” at the shutter or enter the times by hand."
     }
   },
   "selector": {
@@ -369,6 +514,198 @@
         "step": "Fixed amount per digit or pulse (temperature modules, counters)",
         "full": "Whole range of the module, such as 0–10 V or 0–20 mA",
         "live_zero": "4–20 mA at a module for 0–20 mA"
+      }
+    }
+  },
+  "services": {
+    "blink": {
+      "name": "Blink",
+      "description": "Lets a DALI lamp or group blink to find it. Meanwhile no other DALI lamp reacts.",
+      "fields": {
+        "times": {
+          "name": "Times",
+          "description": "How often to blink, about once per second."
+        }
+      }
+    },
+    "get_lamp_info": {
+      "name": "Read lamp",
+      "description": "Reads settings, state and device data of a DALI lamp."
+    },
+    "set_lamp_settings": {
+      "name": "Set up lamp",
+      "description": "Stores settings in a DALI lamp. Only those given are changed.",
+      "fields": {
+        "fade_time": {
+          "name": "Fade time",
+          "description": "Time to a new brightness. The lamp knows 16 values and uses the closest one."
+        },
+        "fade_rate": {
+          "name": "Fade rate",
+          "description": "Steps per second when dimming step by step."
+        },
+        "min_brightness": {
+          "name": "Lowest brightness",
+          "description": "The lamp does not become darker while it is on."
+        },
+        "max_brightness": {
+          "name": "Highest brightness",
+          "description": "The lamp does not become brighter."
+        },
+        "power_on_brightness": {
+          "name": "Brightness after a power failure",
+          "description": "0 keeps the lamp off."
+        },
+        "power_on_last_brightness": {
+          "name": "As before after a power failure",
+          "description": "Uses the last brightness before the failure instead of a fixed one."
+        },
+        "bus_failure_brightness": {
+          "name": "Brightness if the DALI bus fails",
+          "description": "0 switches the lamp off."
+        },
+        "bus_failure_keep_brightness": {
+          "name": "No change if the DALI bus fails",
+          "description": "The lamp stays as it is instead of using a fixed brightness."
+        }
+      }
+    },
+    "reset_lamp": {
+      "name": "Reset lamp",
+      "description": "Deletes all settings, groups and scenes of a DALI lamp. It keeps its number and goes to full brightness.",
+      "fields": {
+        "confirm": {
+          "name": "Confirmation",
+          "description": "Has to be switched on, as something may be lost."
+        }
+      }
+    },
+    "find_lamps": {
+      "name": "Find lamps",
+      "description": "Looks for DALI lamps that have a number but are not known yet.",
+      "fields": {
+        "device_id": {
+          "name": "DALI module",
+          "description": "The module the lamps are connected to."
+        }
+      }
+    },
+    "assign_new_lamps": {
+      "name": "Set up new lamps",
+      "description": "Gives a free number to all DALI lamps without one. Other lamps are not changed. Meanwhile no DALI light can be switched.",
+      "fields": {
+        "device_id": {
+          "name": "DALI module",
+          "description": "The module the lamps are connected to."
+        },
+        "light_up": {
+          "name": "Light up lamps",
+          "description": "Every lamp goes to full brightness as soon as it has its number."
+        }
+      }
+    },
+    "change_number": {
+      "name": "Change number",
+      "description": "Gives a DALI lamp another free number. Name, area, groups and scenes are kept.",
+      "fields": {
+        "device_id": {
+          "name": "DALI module",
+          "description": "The module the lamps are connected to."
+        },
+        "number": {
+          "name": "Number",
+          "description": "Present number of the lamp, 0 to 63."
+        },
+        "new_number": {
+          "name": "New number",
+          "description": "A free number, 0 to 63."
+        }
+      }
+    },
+    "separate_lamps": {
+      "name": "Separate lamps with the same number",
+      "description": "Gives new numbers to all DALI lamps that share one.",
+      "fields": {
+        "device_id": {
+          "name": "DALI module",
+          "description": "The module the lamps are connected to."
+        },
+        "number": {
+          "name": "Number",
+          "description": "Present number of the lamp, 0 to 63."
+        },
+        "light_up": {
+          "name": "Light up lamps",
+          "description": "Every lamp goes to full brightness as soon as it has its number."
+        },
+        "confirm": {
+          "name": "Confirmation",
+          "description": "Has to be switched on, as something may be lost."
+        }
+      }
+    },
+    "reassign_all_lamps": {
+      "name": "Renumber all lamps",
+      "description": "Gives new numbers to all DALI lamps in random order. Names and areas in Home Assistant belong to other lamps afterwards.",
+      "fields": {
+        "device_id": {
+          "name": "DALI module",
+          "description": "The module the lamps are connected to."
+        },
+        "light_up": {
+          "name": "Light up lamps",
+          "description": "Every lamp goes to full brightness as soon as it has its number."
+        },
+        "confirm": {
+          "name": "Confirmation",
+          "description": "Has to be switched on, as something may be lost."
+        }
+      }
+    },
+    "delete_number": {
+      "name": "Delete number",
+      "description": "Takes away the number of a DALI lamp. It can only be switched on its own again after it was set up anew.",
+      "fields": {
+        "device_id": {
+          "name": "DALI module",
+          "description": "The module the lamps are connected to."
+        },
+        "number": {
+          "name": "Number",
+          "description": "Present number of the lamp, 0 to 63."
+        },
+        "confirm": {
+          "name": "Confirmation",
+          "description": "Has to be switched on, as something may be lost."
+        }
+      }
+    },
+    "delete_all_numbers": {
+      "name": "Delete all numbers",
+      "description": "Takes away the numbers of all DALI lamps. None can be switched on its own until it was set up anew.",
+      "fields": {
+        "device_id": {
+          "name": "DALI module",
+          "description": "The module the lamps are connected to."
+        },
+        "confirm": {
+          "name": "Confirmation",
+          "description": "Has to be switched on, as something may be lost."
+        }
+      }
+    },
+    "move_shutter": {
+      "name": "Move shutter",
+      "description": "Moves a shutter to a position, if wanted even with an open lock contact.",
+      "fields": {
+        "position": {
+          "name": "Position",
+          "description": "0 is closed, 100 is open."
+        },
+        "ignore_contact": {
+          "name": "Ignore lock",
+          "description": "Also goes down while the lock contact is open."
+        }
       }
     }
   }

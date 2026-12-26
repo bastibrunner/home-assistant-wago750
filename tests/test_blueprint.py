@@ -67,13 +67,6 @@ async def start(
                             "light": light,
                             "interval": 100,
                             "step": 10,
-                            "double_tap": [
-                                {
-                                    "action": "light.turn_on",
-                                    "target": {"entity_id": light},
-                                    "data": {"brightness_pct": 100},
-                                }
-                            ],
                         },
                     },
                 }

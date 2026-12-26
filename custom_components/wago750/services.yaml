@@ -1,0 +1,243 @@
+blink:
+  target:
+    entity:
+      integration: "wago750"
+      domain: "light"
+  fields:
+    times:
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 60
+          mode: "box"
+
+move_shutter:
+  target:
+    entity:
+      integration: "wago750"
+      domain: "cover"
+  fields:
+    position:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+    ignore_contact:
+      default: false
+      selector:
+        boolean:
+
+get_lamp_info:
+  target:
+    entity:
+      integration: "wago750"
+      domain: "light"
+
+set_lamp_settings:
+  target:
+    entity:
+      integration: "wago750"
+      domain: "light"
+  fields:
+    fade_time:
+      selector:
+        number:
+          min: 0
+          max: 90.5
+          step: 0.1
+          unit_of_measurement: "s"
+          mode: "box"
+    fade_rate:
+      selector:
+        number:
+          min: 2.8
+          max: 358
+          step: 0.1
+          mode: "box"
+    min_brightness:
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 0.1
+          unit_of_measurement: "%"
+          mode: "box"
+    max_brightness:
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 0.1
+          unit_of_measurement: "%"
+          mode: "box"
+    power_on_brightness:
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 0.1
+          unit_of_measurement: "%"
+          mode: "box"
+    power_on_last_brightness:
+      selector:
+        constant:
+          value: true
+          label: ""
+    bus_failure_brightness:
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 0.1
+          unit_of_measurement: "%"
+          mode: "box"
+    bus_failure_keep_brightness:
+      selector:
+        constant:
+          value: true
+          label: ""
+
+reset_lamp:
+  target:
+    entity:
+      integration: "wago750"
+      domain: "light"
+  fields:
+    confirm:
+      required: true
+      default: false
+      selector:
+        boolean:
+
+find_lamps:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: "wago750"
+              model: "750-641"
+
+assign_new_lamps:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: "wago750"
+              model: "750-641"
+    light_up:
+      default: true
+      selector:
+        boolean:
+
+change_number:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: "wago750"
+              model: "750-641"
+    number:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 63
+          mode: "box"
+    new_number:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 63
+          mode: "box"
+
+separate_lamps:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: "wago750"
+              model: "750-641"
+    number:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 63
+          mode: "box"
+    light_up:
+      default: true
+      selector:
+        boolean:
+    confirm:
+      required: true
+      default: false
+      selector:
+        boolean:
+
+reassign_all_lamps:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: "wago750"
+              model: "750-641"
+    light_up:
+      default: true
+      selector:
+        boolean:
+    confirm:
+      required: true
+      default: false
+      selector:
+        boolean:
+
+delete_number:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: "wago750"
+              model: "750-641"
+    number:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 63
+          mode: "box"
+    confirm:
+      required: true
+      default: false
+      selector:
+        boolean:
+
+delete_all_numbers:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: "wago750"
+              model: "750-641"
+    confirm:
+      required: true
+      default: false
+      selector:
+        boolean:

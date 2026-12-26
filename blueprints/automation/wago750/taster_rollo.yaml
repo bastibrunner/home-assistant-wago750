@@ -1,0 +1,81 @@
+blueprint:
+  name: "WAGO 750: Taster fährt Rollo"
+  description: >-
+    Ein Druck fährt das Rollo, der nächste hält es an, der übernächste fährt in die andere
+    Richtung. Mehrere Rollos fahren gemeinsam.
+  domain: automation
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    buttons:
+      name: Taster
+      description: >-
+        Einer oder mehrere. Sie müssen in den Optionen der Integration als Taster ausgewählt sein,
+        am besten auch unter „Taster ohne Doppeldruck“, damit das Rollo sofort reagiert.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: wago750
+              domain: event
+    shutters:
+      name: Rollos
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: wago750
+              domain: cover
+    ignore_contact:
+      name: Sperrkontakt ignorieren
+      description: Der Taster fährt das Rollo auch herunter, wenn die Tür offen ist.
+      default: true
+      selector:
+        boolean:
+
+mode: queued
+
+triggers:
+  - trigger: state
+    entity_id: !input buttons
+    not_to:
+      - unavailable
+      - unknown
+
+variables:
+  shutters: !input shutters
+
+conditions:
+  # After a reconnection the last gesture appears again, but it is an old one
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none
+         and trigger.from_state.state != trigger.to_state.state
+         and (now() - as_datetime(trigger.to_state.state)).total_seconds() < 5 }}
+  # Every press counts once, no matter how long it is
+  - condition: template
+    value_template: >-
+      {{ trigger.to_state.attributes.event_type in ('pressed', 'double_tap', 'hold_start')
+         or (trigger.to_state.attributes.event_type == 'long_press'
+             and trigger.from_state.attributes.get('event_type') != 'hold_end') }}
+
+actions:
+  - if: >-
+      {{ expand(shutters) | selectattr('state', 'in', ['opening', 'closing']) | list | count > 0 }}
+    then:
+      - action: cover.stop_cover
+        target:
+          entity_id: !input shutters
+    else:
+      - variables:
+          positions: "{{ expand(shutters) | map(attribute='attributes.current_position', default=none) | list }}"
+          up: >-
+            {% if positions | select('eq', 0) | list | count == positions | count %}{{ true }}
+            {% elif positions | select('eq', 100) | list | count == positions | count %}{{ false }}
+            {% else %}{{ is_state_attr(shutters[0], 'last_direction', 'down') }}{% endif %}
+      - action: wago750.move_shutter
+        target:
+          entity_id: !input shutters
+        data:
+          position: "{{ 100 if up else 0 }}"
+          ignore_contact: !input ignore_contact

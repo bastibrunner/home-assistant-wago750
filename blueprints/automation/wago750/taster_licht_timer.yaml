@@ -1,0 +1,102 @@
+blueprint:
+  name: "WAGO 750: Taster mit Zeitschaltung"
+  description: >-
+    Für Licht, das von allein wieder ausgehen soll, zum Beispiel im Keller. Kurz drücken schaltet
+    es für eine bestimmte Zeit an, noch einmal kurz drücken startet die Zeit neu. Doppelt drücken
+    schaltet es dauerhaft an, lange drücken aus.
+  domain: automation
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    buttons:
+      name: Taster
+      description: Einer oder mehrere. Sie müssen in den Optionen der Integration als Taster ausgewählt sein.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: wago750
+              domain: event
+    light:
+      name: Licht
+      description: Für jedes weitere Licht eine eigene Automatisierung erstellen.
+      selector:
+        entity:
+          filter:
+            - domain:
+                - light
+                - switch
+    timer:
+      name: Timer
+      description: >-
+        Ein Timer-Helfer, für jedes Licht ein eigener. Schalten mehrere Taster dasselbe Licht
+        unterschiedlich lange, benutzen alle denselben Timer.
+      selector:
+        entity:
+          filter:
+            - domain: timer
+    duration:
+      name: Dauer
+      default:
+        minutes: 5
+      selector:
+        duration:
+
+mode: queued
+
+triggers:
+  - trigger: state
+    id: button
+    entity_id: !input buttons
+    not_to:
+      - unavailable
+      - unknown
+  - trigger: event
+    id: finished
+    event_type: timer.finished
+    event_data:
+      entity_id: !input timer
+
+conditions:
+  # After a reconnection the last gesture appears again, but it is an old one
+  - condition: template
+    value_template: >-
+      {{ trigger.id == 'finished'
+         or (trigger.from_state is not none
+             and trigger.from_state.state != trigger.to_state.state
+             and (now() - as_datetime(trigger.to_state.state)).total_seconds() < 5) }}
+
+variables:
+  gesture: "{{ trigger.to_state.attributes.event_type if trigger.id == 'button' else 'finished' }}"
+
+actions:
+  - choose:
+      - conditions: "{{ gesture == 'pressed' }}"
+        sequence:
+          - action: homeassistant.turn_on
+            target:
+              entity_id: !input light
+          - action: timer.start
+            target:
+              entity_id: !input timer
+            data:
+              duration: !input duration
+
+      - conditions: "{{ gesture == 'double_tap' }}"
+        sequence:
+          - action: timer.cancel
+            target:
+              entity_id: !input timer
+          - action: homeassistant.turn_on
+            target:
+              entity_id: !input light
+
+      # Off as soon as it counts as holding, or after a press of medium length
+      - conditions: "{{ gesture in ('hold_start', 'long_press', 'finished') }}"
+        sequence:
+          - action: timer.cancel
+            target:
+              entity_id: !input timer
+          - action: homeassistant.turn_off
+            target:
+              entity_id: !input light

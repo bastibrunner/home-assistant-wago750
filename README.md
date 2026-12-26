@@ -5,10 +5,10 @@ Integration für WAGO-Feldbuskoppler der Serie 750 über Modbus TCP. Sie nutzt d
 | Modul                    | In Home Assistant                                              |
 | ------------------------ | -------------------------------------------------------------- |
 | Digitale Eingänge        | Binärsensor oder, in den Optionen ausgewählt, Taster-Ereignis  |
-| Digitale Ausgänge        | Schalter                                                       |
+| Digitale Ausgänge        | Schalter oder, je zwei zusammen, ein Rollo                     |
 | Analoge Eingänge, Zähler | Messwert mit Einheit oder, solange keiner angelegt ist, Rohwert |
 | Analoge Ausgänge         | Dimmbares Licht oder, solange keines angelegt ist, Zahl        |
-| DALI (750-641)           | Lampen, vorhandene Gruppen und Szenen, Ausfälle                |
+| DALI (750-641)           | Lampen, Gruppen, Szenen, Ausfälle, Einrichtung der Lampen       |
 
 **DALI ist zunächst aus.** Auch das Lesen sendet Befehle an die Lampen, und nur ein Programm darf das Modul steuern. Erst in den Optionen einschalten, wenn OpenHAB kein DALI mehr benutzt.
 
@@ -34,15 +34,51 @@ Mit „Dimmer hinzufügen“ wird aus einem analogen Ausgang ein Licht. Einstell
 - **Dunkelster und hellster Wert:** Zahlen des Moduls, 32760 entspricht 10 V. Aus ist immer 0.
 - **Dimmkurve:** 1 ist gleichmäßig. Je höher die Zahl, desto feiner die Stufen bei dunklem Licht. Es ist dieselbe Formel wie in den OpenHAB-Skripten `wago_dimmerkurve*.js`, dort heißen die Werte `dimMin`, `dimMax` und `b`.
 
-## Taster und Licht
+## Rollos
 
-Die Vorlage [taster_licht.yaml](blueprints/automation/wago750/taster_licht.yaml) verbindet Taster mit einem Licht: Kurz drücken schaltet, halten dimmt, doppelt drücken ist frei belegbar. Sie funktioniert mit Dimmern, DALI-Lampen und Gruppen.
+Mit „Rollo hinzufügen“ werden aus zwei Relais ein Rollo mit Position. Die beiden Relais sind danach nicht mehr einzeln schaltbar und nie gleichzeitig an.
+
+- **Laufzeiten:** Sekunden von einem Ende zum anderen, getrennt für auf und ab. Ohne sie fährt das Rollo nur ganz auf und zu.
+- **Sperrkontakt:** eine Tür oder ein Fenster, auch aus einer anderen Integration. Ist der Kontakt offen oder sein Zustand unbekannt, fährt das Rollo nicht herunter; auf dem Weg nach unten hält es an. Hochfahren geht immer. Automatisierungen laufen dann ohne Fehler weiter, in der App erscheint eine Meldung.
+- **Stromsensor:** nur zum Anlernen, auch aus einer anderen Integration und für mehrere Rollos derselbe.
+
+Die Position wird aus der Laufzeit berechnet, auch wenn ein anderes Programm wie OpenHAB die Relais schaltet. Nach einem Absturz während der Fahrt ist sie unbekannt. Jede vollständige Fahrt bis zum Ende stellt sie wieder her, denn das Relais bleibt dabei etwas länger an als berechnet.
+
+Die Aktion `wago750.move_shutter` fährt auf eine Position und kann mit „Sperre ignorieren“ auch bei offener Tür herunterfahren.
+
+### Anlernen
+
+Der Knopf „Anlernen“ am Rollo misst die Laufzeiten. Das Rollo fährt dabei nach oben, zweimal ab und auf und danach zurück auf seine alte Position. Das dauert einige Minuten.
+
+- Erkannt wird, wann der Strom beim Start steigt und am Endschalter wieder fällt. Der Sensor darf also auch das ganze Haus messen, solange währenddessen kein anderes großes Gerät schaltet.
+- Weichen die beiden Messungen voneinander ab, bleiben die alten Laufzeiten, und unter „Reparaturen“ steht der Grund.
+- Jeder andere Befehl an das Rollo bricht das Anlernen ab.
+- Analoge Eingänge der WAGO werden dabei alle 100 ms ausgewertet. Andere Sensoren müssen mindestens etwa jede halbe Sekunde einen neuen Wert melden.
+
+In den Optionen lässt sich „Rollos regelmäßig anlernen“ einschalten: etwa einmal im Monat, eines nach dem anderen, nur in einem Zeitfenster und nur, wenn die ausgewählten Personen weg sind.
+
+## Vorlagen für Automatisierungen
+
+| Vorlage | Zweck |
+| --- | --- |
+| [taster_licht.yaml](blueprints/automation/wago750/taster_licht.yaml) | Kurz schaltet, halten dimmt, doppelt gibt volle Helligkeit |
+| [taster_licht_timer.yaml](blueprints/automation/wago750/taster_licht_timer.yaml) | Kurz schaltet für eine bestimmte Zeit an, doppelt dauerhaft, lang aus |
+| [bewegung_licht.yaml](blueprints/automation/wago750/bewegung_licht.yaml) | Bewegung schaltet für eine bestimmte Zeit an, nachts gedimmt |
+| [taster_rollo.yaml](blueprints/automation/wago750/taster_rollo.yaml) | Ein Druck fährt, der nächste hält an, der übernächste kehrt um |
 
 1. Den Ordner `blueprints/automation/wago750` nach `config/blueprints/automation/` kopieren.
 2. In den Optionen der Integration die Eingänge als Taster auswählen.
-3. Unter „Einstellungen → Automatisierungen & Szenen → Blueprints“ eine Automatisierung daraus erstellen und Taster und Licht auswählen.
+3. Unter „Einstellungen → Automatisierungen & Szenen → Blueprints“ eine Automatisierung daraus erstellen.
 
-Ein kurzer Druck wirkt erst nach etwa einer halben Sekunde, weil so lange auf einen zweiten Druck gewartet wird. Für Taster, die in den Optionen unter „Taster ohne Doppeldruck“ ausgewählt sind, entfällt das Warten.
+Einige Vorlagen brauchen Helfer:
+
+- **Timer**, je Licht einer. Schalten Bewegungsmelder und Taster dasselbe Licht, wählen beide denselben Timer.
+- **Schalter als Merker für die Dimmrichtung**, je Licht einer. Nur damit wechselt die Richtung bei jedem Halten. Ohne ihn wird es über 75 % immer zuerst dunkler, sonst heller.
+- **Schalter für den Nachtmodus**, einer für alle.
+
+„Helligkeit beim Einschalten“ nimmt normalerweise die letzte Helligkeit. Mit Nachtmodus kann das am Morgen noch die gedimmte sein; dann dort einen festen Wert eintragen.
+
+Ein kurzer Druck wirkt erst nach etwa einer halben Sekunde, weil so lange auf einen zweiten Druck gewartet wird. Für Taster, die in den Optionen unter „Taster ohne Doppeldruck“ ausgewählt sind, entfällt das Warten. Das passt gut für Rollos.
 
 Meldet ein Taster beim Loslassen ein Halten, öffnet sein Kontakt beim Drücken. Dann den Eingang in den Optionen unter „Umgekehrte Eingänge“ auswählen.
 
@@ -55,14 +91,36 @@ Ist DALI eingeschaltet, gibt es im Menü der Integration „Gruppe hinzufügen�
 - **Schon vorhandene** Gruppen und Szenen erscheinen mit ihrer Nummer am DALI-Modul. Sie lassen sich benutzen und umbenennen, aber nicht über das Menü ändern oder löschen.
 - Kennen die Lampen einen Eintrag nicht mehr, erscheint ein Hinweis unter „Reparaturen“.
 
-Nach jedem Hinzufügen, Umbenennen oder Löschen, auch von Messwerten und Dimmern, verbindet sich die Integration neu. Ihre Geräte sind dann kurz nicht verfügbar.
+Nach jedem Hinzufügen, Umbenennen oder Löschen, auch von Messwerten, Dimmern und Rollos, verbindet sich die Integration neu. Ihre Geräte sind dann kurz nicht verfügbar, und fahrende Rollos halten an.
+
+## DALI-Lampen einrichten
+
+An den Geräten gibt es:
+
+- **Lampe:** „Identifizieren“ lässt sie blinken, „Dimmzeit“ stellt ein, wie lange sie für eine neue Helligkeit braucht.
+- **DALI-Modul:** „Lampen suchen“ findet Lampen, die schon eine Nummer haben. „Neue Lampen anlernen“ gibt Lampen ohne Nummer eine freie.
+
+Alles Weitere sind Aktionen, zu finden unter „Einstellungen → Entwicklerwerkzeuge → Aktionen“:
+
+| Aktion                                             | Wirkung                                                                          |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `wago750.blink`                                    | Lampe oder Gruppe blinken lassen                                                 |
+| `wago750.get_lamp_info`                            | Einstellungen, Zustand und Gerätedaten lesen                                     |
+| `wago750.set_lamp_settings`                        | Grenzwerte, Dimmzeit, Helligkeit nach Stromausfall und bei gestörtem DALI-Bus    |
+| `wago750.find_lamps`, `wago750.assign_new_lamps`   | wie die Knöpfe am DALI-Modul, nennen aber die neuen Nummern                      |
+| `wago750.change_number`                            | Lampe bekommt eine andere Nummer; Name, Raum, Gruppen und Szenen bleiben         |
+| `wago750.reset_lamp`                               | ⚠️ löscht Einstellungen, Gruppen und Szenen der Lampe                            |
+| `wago750.separate_lamps`                           | ⚠️ neue Nummern für Lampen, die sich eine teilen                                 |
+| `wago750.reassign_all_lamps`                       | ⚠️ neue Nummern für alle; Namen und Räume gehören danach zu anderen Lampen       |
+| `wago750.delete_number`, `wago750.delete_all_numbers` | ⚠️ Lampen sind erst nach dem Anlernen wieder einzeln schaltbar                |
+
+Die mit ⚠️ markierten verlangen eine Bestätigung. Einstellungen und Nummern ändern dürfen nur Administratoren. Während eine Lampe blinkt oder Nummern vergeben werden, reagiert kein anderes DALI-Licht.
 
 ## Noch offen
 
 - Impulse an digitalen Eingängen zählen, zum Beispiel vom Gaszähler
 - Zählerstände setzen
-- Aktionen: Lampe blinken lassen, neue Lampen suchen, Dimmzeit
-- Test an der echten Anlage
+- Test an der echten Anlage, auch der Rollos und des Anlernens
 - Version 0.3.0 der Bibliothek veröffentlichen; bis dahin funktioniert nur der Entwicklungsaufbau unten
 
 ## Entwicklung

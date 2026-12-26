@@ -98,7 +98,7 @@ def check_subentries(
     for subentry in entry.subentries.values():
         item = find_item(entry.runtime_data, subentry)
         items: Iterable[Group | Scene] = (*dali.groups, *dali.scenes)
-        if subentry.subentry_type != kind or item not in items:
+        if subentry.subentry_type != kind or item is None or item not in items:
             continue
         issue_id = f"not_stored_{subentry.subentry_id}"
         if lamps_of(item):
