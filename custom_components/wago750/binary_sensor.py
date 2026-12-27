@@ -4,17 +4,18 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import override
 
-from wg750xxx.core import ButtonInput, DigitalInput, Lamp
+from wg750xxx.core import DigitalInput, Lamp
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .channel_types import SWITCH, platform_of, type_of
 from .entity import ChannelEntity, WagoEntity, channels_of, dali_modules, device_link
 from .hub import WagoConfigEntry
 
@@ -49,9 +50,9 @@ async def async_setup_entry(
     """Create the entities."""
     hub = entry.runtime_data
     async_add_entities(
-        DigitalInputEntity(entry, module, channel)
+        DigitalInputEntity(entry, channel, type_of(entry, module, channel))
         for module, channel in channels_of(hub, DigitalInput)
-        if not isinstance(channel, ButtonInput)
+        if platform_of(entry, module, channel) is Platform.BINARY_SENSOR
     )
     async_add_entities(
         FailureEntity(entry, lamp, description)
@@ -64,7 +65,13 @@ async def async_setup_entry(
 class DigitalInputEntity(ChannelEntity[DigitalInput], BinarySensorEntity):
     """Digital input."""
 
-    _attr_translation_key = "input"
+    def __init__(
+        self, entry: WagoConfigEntry, channel: DigitalInput, channel_type: str
+    ) -> None:
+        """Create the entity."""
+        super().__init__(entry, channel)
+        if channel_type != SWITCH:
+            self._attr_device_class = BinarySensorDeviceClass(channel_type)
 
     @property
     @override

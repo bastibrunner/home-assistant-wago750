@@ -40,6 +40,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util, slugify
 
+from .channel_types import KINDS, PLAIN_TYPES, kind_of
 from .const import (
     CONF_AUTO_LEARN,
     CONF_BUTTONS,
@@ -51,6 +52,7 @@ from .const import (
     CONF_MODULES,
     CONF_PERSONS,
     CONF_TO,
+    CONF_TYPES,
     DOMAIN,
     SUBENTRY_DIMMER,
     SUBENTRY_GROUP,
@@ -187,6 +189,7 @@ SCHEMA = probatio.Schema(
             probatio.Optional(CONF_BUTTONS): [_KEY],
             probatio.Optional(CONF_IMMEDIATE): [_KEY],
             probatio.Optional(CONF_INVERTED): [_KEY],
+            probatio.Optional(CONF_TYPES): {_KEY: str},
             probatio.Optional(CONF_DALI): BooleanSelector(),
             probatio.Optional(CONF_AUTO_LEARN): BooleanSelector(),
             probatio.Optional(CONF_PERSONS): EntitySelector(
@@ -200,7 +203,7 @@ SCHEMA = probatio.Schema(
                 probatio.Required(CONF_NAME): _name,
                 probatio.Required(CONF_CHANNEL): _KEY,
                 probatio.Required(CONF_QUANTITY): probatio.In(list(QUANTITIES)),
-                probatio.Required(CONF_SIGNAL): probatio.In([SIGNAL_STEP, *RAW_RANGES]),
+                probatio.Optional(CONF_SIGNAL): probatio.In([SIGNAL_STEP, *RAW_RANGES]),
                 probatio.Optional(CONF_FACTOR): any_number_field(),
                 probatio.Optional(CONF_LOW): any_number_field(),
                 probatio.Optional(CONF_HIGH): any_number_field(),
@@ -435,6 +438,13 @@ def _check_options(entry: WagoConfigEntry, options: dict[str, Any]) -> None:
     for name in (CONF_BUTTONS, CONF_IMMEDIATE, CONF_INVERTED):
         for key in options.get(name, []):
             _find(entry, f"{CONF_OPTIONS}: {name}", key, DigitalInput)
+    for key, channel_type in options.get(CONF_TYPES, {}).items():
+        where = f"{CONF_OPTIONS}: {CONF_TYPES}: {key}"
+        kind = kind_of(_find(entry, where, key, *KINDS.values()))
+        if channel_type not in (allowed := PLAIN_TYPES[kind or ""]):
+            raise TransferError(
+                "file_invalid", where, f"{channel_type} ({', '.join(allowed)})"
+            )
     if problem := check_options(options):
         raise TransferError(problem[1])
 
@@ -462,10 +472,13 @@ def _check_reading(
     channel = _find(entry, where, data[CONF_CHANNEL], AnalogInput, Counter)
     is_counter = isinstance(channel, Counter)
     counted = QUANTITIES[data[CONF_QUANTITY]].counted
-    is_step = data[CONF_SIGNAL] == SIGNAL_STEP
+    signal = data.get(CONF_SIGNAL)
+    is_step = signal == SIGNAL_STEP
     problem = None
     if counted is not None and counted != is_counter:
         problem = f"{CONF_QUANTITY}, {CONF_CHANNEL}"
+    elif signal is None:
+        pass  # the reading has no value until it is chosen
     elif is_counter and not is_step:
         problem = f"{CONF_SIGNAL}, {CONF_CHANNEL}"
     elif is_step and not data.get(CONF_FACTOR):

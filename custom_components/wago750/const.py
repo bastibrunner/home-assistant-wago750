@@ -14,6 +14,7 @@ CONF_INVERTED: Final = "inverted"
 CONF_MODULES: Final = "modules"
 CONF_PERSONS: Final = "persons"
 CONF_TO: Final = "learn_to"
+CONF_TYPES: Final = "types"
 
 SUBENTRY_DIMMER: Final = "dimmer"
 SUBENTRY_GROUP: Final = "group"

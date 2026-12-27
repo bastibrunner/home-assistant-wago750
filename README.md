@@ -4,8 +4,8 @@ Integration für WAGO-Feldbuskoppler der Serie 750 über Modbus TCP. Sie nutzt d
 
 | Modul                    | In Home Assistant                                              |
 | ------------------------ | -------------------------------------------------------------- |
-| Digitale Eingänge        | Binärsensor oder, in den Optionen ausgewählt, Taster-Ereignis  |
-| Digitale Ausgänge        | Schalter oder, je zwei zusammen, ein Rollo                     |
+| Digitale Eingänge        | Taster, Schalter, Bewegungsmelder, Tür, Fenster und andere     |
+| Digitale Ausgänge        | Schalter, Licht, Steckdose, Ventilator, Ventil, je zwei ein Rollo |
 | Analoge Eingänge, Zähler | Messwert mit Einheit oder, solange keiner angelegt ist, Rohwert |
 | Analoge Ausgänge         | Dimmbares Licht oder, solange keines angelegt ist, Zahl        |
 | DALI (750-641)           | Lampen, Gruppen, Szenen, Ausfälle, Einrichtung der Lampen       |
@@ -21,11 +21,37 @@ Voraussetzungen: Home Assistant 2026.10 oder neuer und [HACS](https://hacs.xyz/d
 1. In HACS oben rechts im Menü „Benutzerdefinierte Repositories“ öffnen, `https://github.com/bastibrunner/home-assistant-wago750` eintragen und als Typ „Integration“ wählen.
 2. „WAGO 750“ suchen, herunterladen und Home Assistant neu starten.
 3. Unter „Einstellungen → Geräte & Dienste → Integration hinzufügen“ „WAGO 750“ auswählen und die Adresse des Kopplers eintragen.
-4. In den Optionen der Integration die Eingänge auswählen, an denen Taster hängen.
+4. In den Optionen der Integration einstellen, wo Taster hängen, und an den Geräten der Module den Typ der übrigen Kanäle.
 
 Ohne HACS: den Ordner `custom_components/wago750` nach `config/custom_components/` kopieren, neu starten und mit Schritt 3 weitermachen.
 
 Das Einrichten liest nur und schaltet nichts. Steuert ein anderes Programm wie OpenHAB dieselben Ausgänge, dort zuerst die Regeln dafür abschalten.
+
+## Kanäle und ihre Typen
+
+Jeder Kanal ist ein eigenes Gerät und kann einen Namen und einen Raum bekommen. Was daran angeschlossen ist, steht am Gerät des **Moduls** unter „Konfiguration“. Der Typ bestimmt, welches Gerät entsteht:
+
+| Kanal | Typen |
+| --- | --- |
+| Digitaler Eingang | Schalter, Taster, Bewegungs-, Präsenz-, Rauch-, Gas- und Wassermelder, Tür, Fenster, Garagentor, Erschütterung, Sabotagekontakt, Stör- und Betriebsmeldung, Dämmerungsschalter |
+| Digitaler Ausgang | Schalter, Steckdose, Licht, Ventilator, Ventil |
+| Analoger Eingang | Rohwert, Temperatur, Luftfeuchtigkeit, Strom, Spannung, Leistung, Druck, Beleuchtungsstärke, Sonstiges |
+| Analoger Ausgang | Zahl, dimmbares Licht |
+| Zähler | Rohwert, Wasser, Gas, Energie, Sonstiges |
+
+Kanäle mit „Nicht benutzt“ bekommen kein Gerät.
+
+- **Neue Entität:** Gehört der neue Typ zu einer anderen Art von Entität, zum Beispiel Licht statt Schalter, wird die alte ersetzt. Automatisierungen damit müssen angepasst werden.
+- **Messwerte und Dimmer:** Der Typ legt einen Eintrag auf der Seite der Integration an, wie „Messwert hinzufügen“ und „Dimmer hinzufügen“. Dort stehen die Einzelheiten. Lässt sich die Umrechnung eines Messwerts nicht erraten, ist er bis dahin unbekannt, und unter „Reparaturen“ erscheint ein Hinweis.
+- **Schutz:** Ein Messwert oder Dimmer mit eigenem Namen oder eigenen Einstellungen lässt sich nicht über den Typ entfernen, nur auf der Seite der Integration.
+- **Rollos** brauchen zwei Relais und werden mit „Rollo hinzufügen“ angelegt.
+
+Am Gerät eines digitalen Eingangs stehen unter „Konfiguration“ außerdem:
+
+- **Umgekehrt:** vertauscht an und aus, zum Beispiel für Kontakte, die beim Drücken öffnen. Tür und Fenster gelten bei „an“ als offen.
+- **Doppeldruck erkennen:** nur bei Tastern. Ausgeschaltet wirkt ein kurzer Druck sofort beim Loslassen.
+
+Taster und diese beiden Einstellungen lassen sich auch für alle Eingänge zusammen in den Optionen der Steuerung ändern. Nach jeder Änderung verbindet sie sich neu, und fahrende Rollos halten an.
 
 ## Messwerte
 

@@ -2,7 +2,7 @@
 
 from typing import Any, override
 
-from wg750xxx.core import ButtonEvent, ButtonInput, Module
+from wg750xxx.core import ButtonEvent, ButtonInput
 
 from homeassistant.components.event import EventEntity
 from homeassistant.core import HomeAssistant, callback
@@ -19,8 +19,8 @@ async def async_setup_entry(
 ) -> None:
     """Create the entities."""
     async_add_entities(
-        ButtonEntity(entry, module, channel)
-        for module, channel in channels_of(entry.runtime_data, ButtonInput)
+        ButtonEntity(entry, channel)
+        for _, channel in channels_of(entry.runtime_data, ButtonInput)
     )
 
 
@@ -29,11 +29,9 @@ class ButtonEntity(ChannelEntity[ButtonInput], EventEntity):
 
     _attr_translation_key = "button"
 
-    def __init__(
-        self, entry: WagoConfigEntry, module: Module, channel: ButtonInput
-    ) -> None:
+    def __init__(self, entry: WagoConfigEntry, channel: ButtonInput) -> None:
         """Create the entity with the gestures that the button can report."""
-        super().__init__(entry, module, channel)
+        super().__init__(entry, channel)
         self._attr_event_types = [
             event.value
             for event in ButtonEvent

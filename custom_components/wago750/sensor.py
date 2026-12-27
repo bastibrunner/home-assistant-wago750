@@ -6,9 +6,11 @@ from wg750xxx.core import AnalogInput, Channel, Counter
 
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigSubentry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .channel_types import platform_of
 from .entity import ChannelEntity, WagoEntity, channels_of, device_link
 from .hub import WagoConfigEntry
 from .readings import CONF_QUANTITY, QUANTITIES, convert, find_reading
@@ -22,14 +24,14 @@ async def async_setup_entry(
     """Create the entities."""
     hub = entry.runtime_data
     async_add_entities(
-        AnalogInputEntity(entry, module, channel)
+        AnalogInputEntity(entry, channel)
         for module, channel in channels_of(hub, AnalogInput)
-        if find_reading(entry, module, channel) is None
+        if platform_of(entry, module, channel) is Platform.SENSOR
     )
     async_add_entities(
-        CounterEntity(entry, module, channel)
+        CounterEntity(entry, channel)
         for module, channel in channels_of(hub, Counter)
-        if find_reading(entry, module, channel) is None
+        if platform_of(entry, module, channel) is Platform.SENSOR
     )
     for module in hub.modules:
         for channel in module.channels:
@@ -43,7 +45,6 @@ async def async_setup_entry(
 class AnalogInputEntity(ChannelEntity[AnalogInput], SensorEntity):
     """Analog input."""
 
-    _attr_translation_key = "input"
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     @property
@@ -56,7 +57,6 @@ class AnalogInputEntity(ChannelEntity[AnalogInput], SensorEntity):
 class CounterEntity(ChannelEntity[Counter], SensorEntity):
     """Counter; it may also run backwards."""
 
-    _attr_translation_key = "counter"
     _attr_state_class = SensorStateClass.TOTAL
 
     @property

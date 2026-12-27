@@ -33,15 +33,15 @@ def dali_modules(hub: Hub) -> Generator[tuple[Module, DaliModule]]:
 
 
 def device_identifiers(
-    entry: WagoConfigEntry, device: Module | Lamp | ConfigSubentry
+    entry: WagoConfigEntry, device: Module | Channel | Lamp | ConfigSubentry
 ) -> set[tuple[str, str]]:
-    """Return how the device of a module, a lamp or a created group or scene is found."""
+    """Return how the device of a module, a channel, a lamp or a subentry is found."""
     key = device.subentry_id if isinstance(device, ConfigSubentry) else device.id
     return {(DOMAIN, f"{entry.entry_id}_{key}")}
 
 
 def device_link(
-    entry: WagoConfigEntry, device: Module | Lamp | ConfigSubentry
+    entry: WagoConfigEntry, device: Module | Channel | Lamp | ConfigSubentry
 ) -> DeviceInfo:
     """Assign an entity to a device, which is registered during the setup."""
     return DeviceInfo(identifiers=device_identifiers(entry, device))
@@ -89,14 +89,15 @@ class WagoEntity(Entity):
 
 
 class ChannelEntity[T: Channel](WagoEntity):
-    """Entity for a channel of a module."""
+    """Entity for a channel of a module, named like the device of the channel."""
 
-    def __init__(self, entry: WagoConfigEntry, module: Module, channel: T) -> None:
+    _attr_name = None
+
+    def __init__(self, entry: WagoConfigEntry, channel: T) -> None:
         """Create the entity."""
         super().__init__(entry, channel.id)
         self._channel = channel
-        self._attr_device_info = device_link(entry, module)
-        self._attr_translation_placeholders = {"number": str(channel.config.index)}
+        self._attr_device_info = device_link(entry, channel)
 
     @override
     async def async_added_to_hass(self) -> None:

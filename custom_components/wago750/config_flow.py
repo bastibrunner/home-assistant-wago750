@@ -342,7 +342,8 @@ class WagoOptionsFlow(OptionsFlow):
             if problem := check_options(user_input):
                 errors[problem[0]] = problem[1]
             else:
-                return self.async_create_entry(data=user_input)
+                # The types of the channels are chosen at the modules
+                return self.async_create_entry(data={**entry.options, **user_input})
         inputs = [
             SelectOptionDict(
                 value=input_key(module, channel),

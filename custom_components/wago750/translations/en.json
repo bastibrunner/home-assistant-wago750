@@ -56,7 +56,8 @@
           "auto_learn": "Learn shutter times regularly",
           "persons": "Only when these persons are away",
           "learn_from": "Not before",
-          "learn_to": "Not after"
+          "learn_to": "Not after",
+          "types": "Types of the channels"
         },
         "data_description": {
           "buttons": "Position of the module (type): input, both counted as in the library. These inputs report gestures instead of on and off.",
@@ -120,13 +121,19 @@
     },
     "lamp": {
       "name": "DALI lamp {number}"
+    },
+    "input": {
+      "name": "Module {number} ({type}) input {channel}"
+    },
+    "output": {
+      "name": "Module {number} ({type}) output {channel}"
+    },
+    "counter": {
+      "name": "Module {number} ({type}) counter"
     }
   },
   "entity": {
     "binary_sensor": {
-      "input": {
-        "name": "Input {number}"
-      },
       "lamp_failure": {
         "name": "Lamp failure"
       },
@@ -147,7 +154,6 @@
     },
     "event": {
       "button": {
-        "name": "Button {number}",
         "state_attributes": {
           "event_type": {
             "state": {
@@ -167,9 +173,6 @@
       }
     },
     "number": {
-      "output": {
-        "name": "Output {number}"
-      },
       "fade_time": {
         "name": "Fade time"
       }
@@ -179,17 +182,82 @@
         "name": "Scene {number}"
       }
     },
-    "sensor": {
-      "input": {
-        "name": "Input {number}"
+    "sensor": {},
+    "switch": {
+      "inverted": {
+        "name": "Inverted"
       },
-      "counter": {
-        "name": "Counter"
+      "double_tap": {
+        "name": "Detect double tap"
       }
     },
-    "switch": {
-      "output": {
-        "name": "Output {number}"
+    "select": {
+      "digital_input_type": {
+        "name": "Type of input {number}",
+        "state": {
+          "switch": "Switch",
+          "button": "Button",
+          "motion": "Motion sensor",
+          "occupancy": "Presence sensor",
+          "door": "Door",
+          "window": "Window",
+          "garage_door": "Garage door",
+          "smoke": "Smoke detector",
+          "gas": "Gas detector",
+          "moisture": "Water detector",
+          "vibration": "Vibration",
+          "tamper": "Tamper contact",
+          "problem": "Fault",
+          "running": "Running",
+          "light": "Light sensor",
+          "unused": "Not used"
+        }
+      },
+      "digital_output_type": {
+        "name": "Type of output {number}",
+        "state": {
+          "switch": "Switch",
+          "outlet": "Outlet",
+          "light": "Light",
+          "fan": "Fan",
+          "valve": "Valve",
+          "shutter": "Shutter",
+          "unused": "Not used"
+        }
+      },
+      "analog_input_type": {
+        "name": "Type of input {number}",
+        "state": {
+          "raw": "Raw value",
+          "temperature": "Temperature (°C)",
+          "humidity": "Humidity (%)",
+          "current": "Current (A)",
+          "voltage": "Voltage (V)",
+          "power": "Power (W)",
+          "pressure": "Pressure (bar)",
+          "illuminance": "Illuminance (lx)",
+          "other": "Other, without unit",
+          "unused": "Not used"
+        }
+      },
+      "analog_output_type": {
+        "name": "Type of output {number}",
+        "state": {
+          "number": "Number",
+          "dimmer": "Dimmable light",
+          "unused": "Not used"
+        }
+      },
+      "counter_type": {
+        "name": "Type of counter",
+        "state": {
+          "raw": "Raw value",
+          "water": "Water (L)",
+          "gas": "Gas (m³)",
+          "energy": "Energy (kWh)",
+          "other": "Other, without unit",
+          "unused": "Not used"
+        }
       }
     }
   },
@@ -238,6 +306,9 @@
     },
     "no_shutter": {
       "message": "{entity} is not a shutter of this integration"
+    },
+    "type_in_use": {
+      "message": "The channel belongs to \"{name}\". Delete \"{name}\" on the page of the integration first, so that its settings are not lost by accident."
     }
   },
   "config_subentries": {
@@ -535,6 +606,10 @@
     "learning_connection": {
       "title": "{name} could not learn its times",
       "description": "The connection to the controller was lost. The previous times stay in use. Try again with “Learn times” at the shutter or enter the times by hand."
+    },
+    "no_scale": {
+      "title": "{name} still needs a conversion",
+      "description": "A reading is selected as the type, but not yet how to calculate it from the raw value of the module. Until then its value is unknown. Open \"Change reading\" of {name} on the page of the WAGO 750 integration."
     }
   },
   "selector": {

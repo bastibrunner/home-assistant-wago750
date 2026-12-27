@@ -56,7 +56,8 @@
           "auto_learn": "Rollos regelmäßig anlernen",
           "persons": "Nur wenn diese Personen weg sind",
           "learn_from": "Frühestens um",
-          "learn_to": "Spätestens um"
+          "learn_to": "Spätestens um",
+          "types": "Typen der Kanäle"
         },
         "data_description": {
           "buttons": "Position des Moduls (Typ): Eingang, gezählt wie in der Bibliothek. Diese Eingänge melden Tastendrücke statt an und aus.",
@@ -120,13 +121,19 @@
     },
     "lamp": {
       "name": "DALI-Lampe {number}"
+    },
+    "input": {
+      "name": "Modul {number} ({type}) Eingang {channel}"
+    },
+    "output": {
+      "name": "Modul {number} ({type}) Ausgang {channel}"
+    },
+    "counter": {
+      "name": "Modul {number} ({type}) Zähler"
     }
   },
   "entity": {
     "binary_sensor": {
-      "input": {
-        "name": "Eingang {number}"
-      },
       "lamp_failure": {
         "name": "Lampenausfall"
       },
@@ -147,7 +154,6 @@
     },
     "event": {
       "button": {
-        "name": "Taster {number}",
         "state_attributes": {
           "event_type": {
             "state": {
@@ -167,9 +173,6 @@
       }
     },
     "number": {
-      "output": {
-        "name": "Ausgang {number}"
-      },
       "fade_time": {
         "name": "Dimmzeit"
       }
@@ -179,17 +182,82 @@
         "name": "Szene {number}"
       }
     },
-    "sensor": {
-      "input": {
-        "name": "Eingang {number}"
+    "sensor": {},
+    "switch": {
+      "inverted": {
+        "name": "Umgekehrt"
       },
-      "counter": {
-        "name": "Zähler"
+      "double_tap": {
+        "name": "Doppeldruck erkennen"
       }
     },
-    "switch": {
-      "output": {
-        "name": "Ausgang {number}"
+    "select": {
+      "digital_input_type": {
+        "name": "Typ Eingang {number}",
+        "state": {
+          "switch": "Schalter",
+          "button": "Taster",
+          "motion": "Bewegungsmelder",
+          "occupancy": "Präsenzmelder",
+          "door": "Tür",
+          "window": "Fenster",
+          "garage_door": "Garagentor",
+          "smoke": "Rauchmelder",
+          "gas": "Gasmelder",
+          "moisture": "Wassermelder",
+          "vibration": "Erschütterung",
+          "tamper": "Sabotagekontakt",
+          "problem": "Störmeldung",
+          "running": "Betriebsmeldung",
+          "light": "Dämmerungsschalter",
+          "unused": "Nicht benutzt"
+        }
+      },
+      "digital_output_type": {
+        "name": "Typ Ausgang {number}",
+        "state": {
+          "switch": "Schalter",
+          "outlet": "Steckdose",
+          "light": "Licht",
+          "fan": "Ventilator",
+          "valve": "Ventil",
+          "shutter": "Rollo",
+          "unused": "Nicht benutzt"
+        }
+      },
+      "analog_input_type": {
+        "name": "Typ Eingang {number}",
+        "state": {
+          "raw": "Rohwert",
+          "temperature": "Temperatur (°C)",
+          "humidity": "Luftfeuchtigkeit (%)",
+          "current": "Strom (A)",
+          "voltage": "Spannung (V)",
+          "power": "Leistung (W)",
+          "pressure": "Druck (bar)",
+          "illuminance": "Beleuchtungsstärke (lx)",
+          "other": "Sonstiges, ohne Einheit",
+          "unused": "Nicht benutzt"
+        }
+      },
+      "analog_output_type": {
+        "name": "Typ Ausgang {number}",
+        "state": {
+          "number": "Zahl",
+          "dimmer": "Dimmbares Licht",
+          "unused": "Nicht benutzt"
+        }
+      },
+      "counter_type": {
+        "name": "Typ Zähler",
+        "state": {
+          "raw": "Rohwert",
+          "water": "Wasser (L)",
+          "gas": "Gas (m³)",
+          "energy": "Energie (kWh)",
+          "other": "Sonstiges, ohne Einheit",
+          "unused": "Nicht benutzt"
+        }
       }
     }
   },
@@ -238,6 +306,9 @@
     },
     "no_shutter": {
       "message": "{entity} ist kein Rollo dieser Integration"
+    },
+    "type_in_use": {
+      "message": "Der Kanal gehört zu „{name}“. Damit dessen Einstellungen nicht verloren gehen, zuerst „{name}“ auf der Seite der Integration löschen."
     }
   },
   "config_subentries": {
@@ -535,6 +606,10 @@
     "learning_connection": {
       "title": "{name} konnte nicht angelernt werden",
       "description": "Die Verbindung zur Steuerung wurde unterbrochen. Die bisherigen Laufzeiten gelten weiter. Mit „Anlernen“ am Rollo noch einmal versuchen oder die Zeiten von Hand eintragen."
+    },
+    "no_scale": {
+      "title": "{name} braucht noch eine Umrechnung",
+      "description": "Als Typ ist ein Messwert ausgewählt, aber noch nicht, wie er aus dem Rohwert des Moduls berechnet wird. Bis dahin ist der Wert unbekannt. Auf der Seite der Integration WAGO 750 beim Eintrag {name} „Messwert ändern“ öffnen."
     }
   },
   "selector": {
