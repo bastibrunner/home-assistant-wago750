@@ -99,15 +99,16 @@ In den Optionen lässt sich „Rollos regelmäßig anlernen“ einschalten: etwa
 
 ## Konfiguration sichern und übertragen
 
-Unter „Einstellungen → Geräte & Dienste → WAGO 750“ das Zahnrad der Steuerung öffnen. Dort gibt es „Konfiguration herunterladen“ und „Konfiguration hochladen“. Die YAML-Datei enthält Optionen, Messwerte, Dimmer, Rollos, Gruppen und Szenen und lässt sich von Hand bearbeiten.
+Unter „Einstellungen → Geräte & Dienste → WAGO 750“ das Zahnrad der Steuerung öffnen. Dort gibt es „Konfiguration herunterladen“ und „Konfiguration hochladen“. Die YAML-Datei enthält Optionen, Namen der Kanäle, Messwerte, Dimmer, Rollos, Gruppen und Szenen und lässt sich von Hand bearbeiten.
 
 - **Prüfung:** Vor dem Übernehmen zeigt der Dialog, was neu ist, geändert und gelöscht wird. Passt etwas nicht, wird nichts geändert.
 - **Fehlende Angaben:** Fehlt ein ganzer Abschnitt wie `shutters`, bleibt er unverändert. Fehlt ein Eintrag in einem vorhandenen Abschnitt, wird er gelöscht. Ein leerer Abschnitt (`shutters: []`) löscht alle.
 - **Wiedererkennen:** Einträge werden an ihrem Kanal erkannt, sonst am Namen. Entitäten, Verlauf und Automatisierungen bleiben dabei erhalten.
+- **Namen der Kanäle:** Der Abschnitt `names` benennt Taster, Kontakte, Ausgänge und andere Kanäle mit eigenem Gerät, zum Beispiel `'1:0': Fenster Bad`. Es sind dieselben Namen wie beim Umbenennen des Geräts in Home Assistant. Messwerte, Dimmer und Rollos haben ihren Namen im eigenen Eintrag. Neue Entitäten bekommen eine passende ID, vorhandene behalten ihre. Ein Kanal, der im Abschnitt fehlt, heißt wieder wie am Anfang. Ist die Steuerung beim Herunterladen nicht verbunden, fehlt der Abschnitt in der Datei.
 - **Andere Steuerung:** Die Module in der Datei müssen an denselben Positionen stecken. Adresse und Port stehen nur zur Information in der Datei. Nach einer Neuinstallation zuerst die Steuerung hinzufügen, dann die Datei hochladen.
 - **DALI:** Was zu Gruppen und Szenen gehört, wird nur bei eingeschaltetem DALI gesichert und in die Lampen geschrieben. War DALI beim Hochladen aus, die Datei danach noch einmal hochladen. Einschalten muss man DALI im Dialog ausdrücklich.
 
-Nicht enthalten sind Räume, geänderte Namen und Entitäts-IDs aus Home Assistant, Automatisierungen, Positionen der Rollos sowie die übrigen Einstellungen der DALI-Lampen wie Grenzwerte und Dimmzeit. Bis auf die Lampeneinstellungen sichert das alles ein Backup von Home Assistant.
+Nicht enthalten sind Räume, Entitäts-IDs, Namen von DALI-Lampen und Modulen, geänderte Namen einzelner Entitäten, Automatisierungen, Positionen der Rollos sowie die übrigen Einstellungen der DALI-Lampen wie Grenzwerte und Dimmzeit. Bis auf die Lampeneinstellungen sichert das alles ein Backup von Home Assistant.
 
 ## Vorlagen für Automatisierungen
 

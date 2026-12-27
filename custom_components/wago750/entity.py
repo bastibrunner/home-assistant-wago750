@@ -4,11 +4,23 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any, override
 
-from wg750xxx.core import Channel, DaliError, DaliModule, Hub, Lamp, ModbusError, Module
+from wg750xxx.core import (
+    AnalogInput,
+    Channel,
+    Counter,
+    DaliError,
+    DaliModule,
+    DigitalInput,
+    Hub,
+    Lamp,
+    ModbusError,
+    Module,
+)
 
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 
@@ -45,6 +57,47 @@ def device_link(
 ) -> DeviceInfo:
     """Assign an entity to a device, which is registered during the setup."""
     return DeviceInfo(identifiers=device_identifiers(entry, device))
+
+
+def find_device(
+    registry: dr.DeviceRegistry,
+    entry: WagoConfigEntry,
+    item: Module | Channel | ConfigSubentry,
+) -> dr.DeviceEntry | None:
+    """Return the device of a module, channel or subentry, None if there is none yet."""
+    return registry.async_get_device_by_identifier(
+        next(iter(device_identifiers(entry, item))), entry.entry_id
+    )
+
+
+def register_channel(
+    registry: dr.DeviceRegistry,
+    entry: WagoConfigEntry,
+    module_device: dr.DeviceEntry,
+    module: Module,
+    channel: Channel,
+) -> None:
+    """Create the device of a channel."""
+    is_new = find_device(registry, entry, channel) is None
+    is_input = isinstance(channel, (DigitalInput, AnalogInput))
+    device = registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers=device_identifiers(entry, channel),
+        translation_key=(
+            "counter"
+            if isinstance(channel, Counter)
+            else ("input" if is_input else "output")
+        ),
+        translation_placeholders={
+            "number": str(module.index),
+            "type": module.type.name,
+            "channel": str(channel.config.index),
+        },
+        via_device_id=module_device.id,
+    )
+    if is_new and device.area_id is None and module_device.area_id:
+        # Before, the channels belonged to the module and were in its room
+        registry.async_update_device(device.id, area_id=module_device.area_id)
 
 
 @contextmanager

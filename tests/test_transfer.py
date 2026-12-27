@@ -15,7 +15,7 @@ from custom_components.wago750.transfer import TransferError, async_export, pars
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .conftest import SetUp
 
@@ -93,7 +93,7 @@ async def test_round_trip(
     for entity in ("cover.kuche", "light.vincent", "sensor.wasser", "light.flur"):
         assert hass.states.get(entity), entity
 
-    text = await async_export(entry)
+    text = await async_export(hass, entry)
     exported = yaml.safe_load(text)
     wanted = parse(CONFIG.encode())
     for section in ("readings", "dimmers", "shutters", "groups", "scenes"):
@@ -117,7 +117,7 @@ async def test_dali_needs_consent(
     assert entry.options["buttons"] == ["1:0", "1:2"]
     assert len(entry.subentries) == 8
     # Without DALI the content is not known, so it is left out instead of empty
-    exported = yaml.safe_load(await async_export(entry))
+    exported = yaml.safe_load(await async_export(hass, entry))
     assert exported["groups"] == [{"name": "Flur", "module": 6, "number": 2}]
 
 
@@ -164,6 +164,74 @@ scenes:
     assert still[key] == old[key]
 
 
+async def test_names(hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp) -> None:
+    """Names of channels are imported, exported and reset; existing ids are kept."""
+    entry = await set_up(options={"types": {"2:3": "unused"}})
+    registry = dr.async_get(hass)
+    old_id = "binary_sensor.module_1_di_input_0"
+    assert hass.states.get(old_id)
+    text = """
+version: 1
+options:
+  buttons: [1:1]
+  types: {2:3: light}
+names:
+  1:0: Fenster Bad
+  1:1: Taster Flur
+  2:3: Licht Keller
+"""
+    flow = await _upload(hass, entry, text)
+    shown = flow["description_placeholders"]
+    assert shown["names"] == "Fenster Bad, Taster Flur, Licht Keller"
+    assert not any(
+        d.name_by_user for d in dr.async_entries_for_config_entry(registry, "wago")
+    )
+    await _confirm(hass, flow)
+    assert hass.states.get(old_id).name == "Fenster Bad"
+    # New entities get their id from the name, also if the channel was not used before
+    assert hass.states.get("light.licht_keller").name == "Licht Keller"
+    assert any(
+        e.startswith("event.taster_flur") for e in hass.states.async_entity_ids()
+    )
+    exported = yaml.safe_load(await async_export(hass, entry))
+    assert exported["names"] == parse(text.encode())["names"]
+    assert (await _upload(hass, entry, text))["reason"] == "no_changes"
+
+    # Without the section everything stays, names alone need no reload
+    assert (await _upload(hass, entry, "version: 1"))["reason"] == "no_changes"
+    flow = await _upload(
+        hass, entry, "{version: 1, names: {1:0: Fenster, 1:1: Taster Flur}}"
+    )
+    shown = flow["description_placeholders"]
+    assert shown["names"] == "Fenster Bad → Fenster, Licht Keller → –"
+    with patch.object(hass.config_entries, "async_reload") as reload:
+        await _confirm(hass, flow)
+    assert not reload.called
+    assert hass.states.get(old_id).name == "Fenster"
+    assert hass.states.get("light.licht_keller").name != "Licht Keller"
+
+
+async def test_name_after_reading(
+    hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp, dali: DaliModule
+) -> None:
+    """A channel gets a name when its reading is removed, and loses it with a new one."""
+    entry = await set_up()
+    await _confirm(hass, await _upload(hass, entry, CONFIG), dali=False)
+    text = "{version: 1, names: {3:0: Reserve}, readings: []}"
+    await _confirm(hass, await _upload(hass, entry, text))
+    assert "Reserve" in [state.name for state in hass.states.async_all("sensor")]
+    flow = await _upload(
+        hass,
+        entry,
+        "{version: 1, names: {}, readings: [{name: A, channel: 3:0, quantity: other,"
+        " signal: step, factor: 1}]}",
+    )
+    assert flow["description_placeholders"]["names"] == "–"
+    await _confirm(hass, flow)
+    exported = yaml.safe_load(await async_export(hass, entry))
+    assert exported["names"] == {}
+
+
 async def test_lamp_error(
     hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp, dali: DaliModule
 ) -> None:
@@ -199,6 +267,18 @@ async def test_lamp_error(
         ("{version: 1, modules: {3: {type: 461, size: 2}}}", "file_modules", "3"),
         ("{version: 1, options: {buttons: [2:0]}}", "file_channel", "options: buttons"),
         ("{version: 1, options: {immediate: [1:0]}}", "no_button", ""),
+        ("{version: 1, names: {1:0: ''}}", "file_invalid", "names → 1:0"),
+        ("{version: 1, names: {1:9: A}}", "file_channel", "names"),
+        (
+            "{version: 1, names: {1:0: A}, options: {types: {1:0: unused}}}",
+            "file_name",
+            "names",
+        ),
+        (
+            "{version: 1, names: {2:1: A}, shutters: [{name: B, up: 2:0, down: 2:1}]}",
+            "file_name",
+            "names",
+        ),
         ("{version: 1, options: {auto_learn: true}}", "no_person", ""),
         (
             "{version: 1, shutters: [{name: A, up: 2:0, down: 2:0}]}",
@@ -298,6 +378,8 @@ async def test_download(
         'attachment; filename="wago_'
     )
     data = yaml.safe_load(await response.text())
+    # Not known without a connection, so an import must not reset them
+    assert "names" not in data
     assert data["dimmers"] == [
         {"name": "Ü: 1", "channel": "4:0", "minimum": 1, "maximum": 2, "curve": 1.5}
     ]

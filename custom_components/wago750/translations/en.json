@@ -71,7 +71,7 @@
       },
       "download": {
         "title": "Download configuration",
-        "description": "{link}Download YAML file{link_end}\n\nIt contains the options, readings, dimmers, shutters, groups and scenes. The content of groups and scenes is only included while DALI is switched on. The link is valid for 30 minutes."
+        "description": "{link}Download YAML file{link_end}\n\nIt contains the options, names of the channels, readings, dimmers, shutters, groups and scenes. The content of groups and scenes is only included while DALI is switched on. The link is valid for 30 minutes."
       },
       "upload": {
         "title": "Upload configuration",
@@ -82,7 +82,7 @@
       },
       "confirm": {
         "title": "Apply changes",
-        "description": "**New:** {added}\n\n**Changed:** {changed}\n\n**Deleted:** {removed}\n\n**Changed options:** {options}\n\n**Written to the lamps:** {written}\n\nDeleted groups and scenes are also removed from the lamps. If DALI was off, nothing is written to the lamps; upload the file once more afterwards. The controller reconnects, and moving shutters stop.",
+        "description": "**New:** {added}\n\n**Changed:** {changed}\n\n**Deleted:** {removed}\n\n**Changed options:** {options}\n\n**Names of channels:** {names}\n\n**Written to the lamps:** {written}\n\nDeleted groups and scenes are also removed from the lamps. If DALI was off, nothing is written to the lamps; upload the file once more afterwards. The controller reconnects, and moving shutters stop.",
         "data": {
           "dali": "Switch on DALI"
         },
@@ -106,6 +106,7 @@
       "file_channel": "{where}: {detail} does not exist or is not suitable",
       "file_used_twice": "{where}: {detail} is used twice",
       "file_combination": "{where}: These values do not fit together: {detail}",
+      "file_name": "{where}: {detail} is not used or already has a name as a reading, dimmer or shutter",
       "file_lamp": "{where}: Lamp {detail} is not known"
     },
     "abort": {

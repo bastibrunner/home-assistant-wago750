@@ -32,6 +32,7 @@ from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import Unauthorized
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
@@ -40,7 +41,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util, slugify
 
-from .channel_types import KINDS, PLAIN_TYPES, kind_of
+from .channel_types import KINDS, PLAIN_TYPES, UNUSED, kind_of, platform_of
 from .const import (
     CONF_AUTO_LEARN,
     CONF_BUTTONS,
@@ -61,7 +62,7 @@ from .const import (
     SUBENTRY_SHUTTER,
 )
 from .dimmers import CONF_CURVE, CONF_MAXIMUM, CONF_MINIMUM, number_field
-from .entity import channels_of, dali_modules
+from .entity import channels_of, dali_modules, find_device, register_channel
 from .hub import WagoConfigEntry, input_key
 from .readings import (
     CONF_FACTOR,
@@ -92,6 +93,7 @@ URL = f"/api/{DOMAIN}/config/{{entry_id}}"
 
 CONF_CONNECTION = "connection"
 CONF_LEVELS = "levels"
+CONF_NAMES = "names"
 CONF_OPTIONS = "options"
 CONF_SIZE = "size"
 CONF_TYPE = "type"
@@ -198,6 +200,7 @@ SCHEMA = probatio.Schema(
             probatio.Optional(CONF_FROM): TimeSelector(),
             probatio.Optional(CONF_TO): TimeSelector(),
         },
+        probatio.Optional(CONF_NAMES): {_KEY: _name},
         probatio.Optional("readings"): [
             {
                 probatio.Required(CONF_NAME): _name,
@@ -287,8 +290,26 @@ def _plain(value: Any) -> Any:
     return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
-async def async_export(entry: WagoConfigEntry) -> str:
-    """Return the configuration. The content of groups and scenes needs DALI.
+def _names_of(hass: HomeAssistant, entry: WagoConfigEntry) -> dict[str, str]:
+    """Return the names the user gave to the channels.
+
+    Readings, dimmers and shutters have their own name instead.
+    """
+    registry = dr.async_get(hass)
+    return {
+        input_key(module, channel): device.name_by_user
+        for module, channel in channels_of(entry.runtime_data, Channel)
+        if kind_of(channel)
+        and platform_of(entry, module, channel)
+        and (device := find_device(registry, entry, channel))
+        and device.name_by_user
+    }
+
+
+async def async_export(hass: HomeAssistant, entry: WagoConfigEntry) -> str:
+    """Return the configuration.
+
+    The names need a connection, the content of groups and scenes also needs DALI.
 
     Raises a TimeoutError while the scenes are still being read.
     """
@@ -305,6 +326,8 @@ async def async_export(entry: WagoConfigEntry) -> str:
         },
         CONF_OPTIONS: dict(entry.options),
     }
+    if entry.state is ConfigEntryState.LOADED:
+        result[CONF_NAMES] = _names_of(hass, entry)
     for section, kind in SECTIONS.items():
         result[section] = items = []
         for subentry in entry.subentries.values():
@@ -343,6 +366,8 @@ class Plan:
     remove: list[ConfigSubentry] = field(default_factory=list)
     # Name, group or scene, and what the lamps are to store
     write: list[tuple[str, Group | Scene, Any]] = field(default_factory=list)
+    # Old and new names of channels, None is the name given by the integration
+    names: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
 
 
 def parse(content: bytes) -> dict[str, Any]:
@@ -368,7 +393,9 @@ def parse(content: bytes) -> dict[str, Any]:
     return result
 
 
-async def async_plan(entry: WagoConfigEntry, data: dict[str, Any]) -> Plan:
+async def async_plan(
+    hass: HomeAssistant, entry: WagoConfigEntry, data: dict[str, Any]
+) -> Plan:
     """Compare a file with the present configuration. Nothing is changed.
 
     Sections and options that are missing in the file stay as they are.
@@ -408,7 +435,42 @@ async def async_plan(entry: WagoConfigEntry, data: dict[str, Any]) -> Plan:
             if write and content is not None:
                 _plan_content(entry, plan, kind, where, title, values, content)
         _compare(entry, plan, kind, wanted)
+    if CONF_NAMES in data:
+        _plan_names(hass, entry, plan, data[CONF_NAMES])
     return plan
+
+
+def _plan_names(
+    hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan, names: dict[str, str]
+) -> None:
+    """Find out which channels get another name.
+
+    Only channels that have their own device after the import can have one.
+    """
+    subentries = {key: s.data for key, s in entry.subentries.items()}
+    for subentry in plan.remove:
+        del subentries[subentry.subentry_id]
+    for subentry, _, data in plan.change:
+        subentries[subentry.subentry_id] = data
+    without_device = {
+        data[key]
+        for data in (*subentries.values(), *(s.data for s in plan.add))
+        for key in (CONF_CHANNEL, CONF_UP, CONF_DOWN)
+        if key in data
+    }
+    without_device |= {
+        key
+        for key, channel_type in plan.options.get(CONF_TYPES, {}).items()
+        if channel_type == UNUSED and key not in plan.options.get(CONF_BUTTONS, [])
+    }
+    for key in names:
+        _find(entry, CONF_NAMES, key, *KINDS.values())
+        if key in without_device:
+            raise TransferError("file_name", CONF_NAMES, key)
+    old = _names_of(hass, entry)
+    for key in {**old, **names}:
+        if key not in without_device and old.get(key) != names.get(key):
+            plan.names[key] = (old.get(key), names.get(key))
 
 
 def _check_modules(entry: WagoConfigEntry, modules: dict[int, dict[str, Any]]) -> None:
@@ -632,6 +694,7 @@ async def async_write_lamps(plan: Plan) -> None:
 @callback
 def async_apply(hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan) -> None:
     """Change the entry without any interruption, so that it reloads only once."""
+    _apply_names(hass, entry, plan)
     entries = hass.config_entries
     for subentry in plan.remove:
         entries.async_remove_subentry(entry, subentry.subentry_id)
@@ -640,6 +703,24 @@ def async_apply(hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan) -> None
     for subentry in plan.add:
         entries.async_add_subentry(entry, subentry)
     entries.async_update_entry(entry, title=plan.title, options=plan.options)
+
+
+@callback
+def _apply_names(hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan) -> None:
+    """Rename the channels before the reload, so that new entities get matching ids."""
+    registry = dr.async_get(hass)
+    for module, channel in channels_of(entry.runtime_data, Channel):
+        if kind_of(channel) is None or input_key(module, channel) not in plan.names:
+            continue
+        if find_device(registry, entry, channel) is None:
+            # It was not used or, for example, a reading until now
+            module_device = find_device(registry, entry, module)
+            assert module_device is not None
+            register_channel(registry, entry, module_device, module, channel)
+        device = find_device(registry, entry, channel)
+        assert device is not None
+        _, name = plan.names[input_key(module, channel)]
+        registry.async_update_device(device.id, name_by_user=name)
 
 
 class ConfigView(HomeAssistantView):
@@ -652,11 +733,12 @@ class ConfigView(HomeAssistantView):
         """Return the file."""
         if not request[KEY_HASS_USER].is_admin:
             raise Unauthorized
-        entry = request.app[KEY_HASS].config_entries.async_get_entry(entry_id)
+        hass = request.app[KEY_HASS]
+        entry = hass.config_entries.async_get_entry(entry_id)
         if entry is None or entry.domain != DOMAIN:
             return self.json_message("Not found", HTTPStatus.NOT_FOUND)
         try:
-            text = await async_export(entry)
+            text = await async_export(hass, entry)
         except TimeoutError, RuntimeError:
             return self.json_message(
                 "The scenes are still being read", HTTPStatus.SERVICE_UNAVAILABLE
