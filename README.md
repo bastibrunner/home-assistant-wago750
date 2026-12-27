@@ -71,6 +71,18 @@ Der Knopf „Anlernen“ am Rollo misst die Laufzeiten. Das Rollo fährt dabei n
 
 In den Optionen lässt sich „Rollos regelmäßig anlernen“ einschalten: etwa einmal im Monat, eines nach dem anderen, nur in einem Zeitfenster und nur, wenn die ausgewählten Personen weg sind.
 
+## Konfiguration sichern und übertragen
+
+Unter „Einstellungen → Geräte & Dienste → WAGO 750“ das Zahnrad der Steuerung öffnen. Dort gibt es „Konfiguration herunterladen“ und „Konfiguration hochladen“. Die YAML-Datei enthält Optionen, Messwerte, Dimmer, Rollos, Gruppen und Szenen und lässt sich von Hand bearbeiten.
+
+- **Prüfung:** Vor dem Übernehmen zeigt der Dialog, was neu ist, geändert und gelöscht wird. Passt etwas nicht, wird nichts geändert.
+- **Fehlende Angaben:** Fehlt ein ganzer Abschnitt wie `shutters`, bleibt er unverändert. Fehlt ein Eintrag in einem vorhandenen Abschnitt, wird er gelöscht. Ein leerer Abschnitt (`shutters: []`) löscht alle.
+- **Wiedererkennen:** Einträge werden an ihrem Kanal erkannt, sonst am Namen. Entitäten, Verlauf und Automatisierungen bleiben dabei erhalten.
+- **Andere Steuerung:** Die Module in der Datei müssen an denselben Positionen stecken. Adresse und Port stehen nur zur Information in der Datei. Nach einer Neuinstallation zuerst die Steuerung hinzufügen, dann die Datei hochladen.
+- **DALI:** Was zu Gruppen und Szenen gehört, wird nur bei eingeschaltetem DALI gesichert und in die Lampen geschrieben. War DALI beim Hochladen aus, die Datei danach noch einmal hochladen. Einschalten muss man DALI im Dialog ausdrücklich.
+
+Nicht enthalten sind Räume, geänderte Namen und Entitäts-IDs aus Home Assistant, Automatisierungen, Positionen der Rollos sowie die übrigen Einstellungen der DALI-Lampen wie Grenzwerte und Dimmzeit. Bis auf die Lampeneinstellungen sichert das alles ein Backup von Home Assistant.
+
 ## Vorlagen für Automatisierungen
 
 | Vorlage | Zweck |

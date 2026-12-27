@@ -1,11 +1,14 @@
 """Setup in the user interface."""
 
+from datetime import timedelta
 import logging
 from typing import Any, override
 
 import probatio
-from wg750xxx.core import DigitalInput, DiscoveryError, ModbusError
+from wg750xxx.core import DaliError, DigitalInput, DiscoveryError, ModbusError
 
+from homeassistant.components.file_upload import process_uploaded_file
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlow,
@@ -14,17 +17,20 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.const import CONF_HOST, CONF_PORT
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
+    FileSelector,
+    FileSelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
     TimeSelector,
 )
+from homeassistant.helpers.translation import async_get_translations
 
 from .const import (
     CONF_AUTO_LEARN,
@@ -49,8 +55,23 @@ from .hub import WagoConfigEntry, async_read_modules, input_key
 from .readings import ReadingFlow
 from .shutters import ShutterFlow
 from .stored import GroupFlow, SceneFlow
+from .transfer import (
+    URL,
+    TransferError,
+    async_apply,
+    async_export,
+    async_plan,
+    async_write_lamps,
+    check_options,
+    missing_lamps,
+    parse,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+CONF_FILE = "file"
+# How long the link in the dialog can be used
+LINK_LIFETIME = timedelta(minutes=30)
 
 CONNECTION_SCHEMA = probatio.Schema(
     {
@@ -60,6 +81,12 @@ CONNECTION_SCHEMA = probatio.Schema(
         ),
     }
 )
+
+
+def _read_upload(hass: HomeAssistant, file_id: str) -> bytes:
+    """Return the content of an uploaded file, which is deleted afterwards."""
+    with process_uploaded_file(hass, file_id) as path:
+        return path.read_bytes()
 
 
 class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -152,9 +179,158 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class WagoOptionsFlow(OptionsFlow):
-    """Choose and adjust the inputs and allow DALI."""
+    """Choose and adjust the inputs, allow DALI, and transfer everything as a file."""
+
+    def __init__(self) -> None:
+        """Start without a file."""
+        self._file: dict[str, Any] = {}
 
     async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show what can be done."""
+        return self.async_show_menu(
+            step_id="init", menu_options=["settings", "download", "upload"]
+        )
+
+    async def async_step_download(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show a link to the file; it is created when the link is opened."""
+        if user_input is not None:
+            return await self.async_step_init()
+        entry: WagoConfigEntry = self.config_entry
+        try:
+            await async_export(entry)
+        except TimeoutError, RuntimeError:
+            return self.async_abort(reason="still_reading")
+        missing = missing_lamps(entry)
+        url = async_sign_path(
+            self.hass, URL.format(entry_id=entry.entry_id), LINK_LIFETIME
+        )
+        return self.async_show_form(
+            step_id="download",
+            data_schema=probatio.Schema({}),
+            errors={"base": "lamps_missing"} if missing else {},
+            description_placeholders={
+                # Without a target the user interface would open it as one of its pages.
+                # Translated texts must not contain HTML themselves.
+                "link": f'<a href="{url}" target="_blank">',
+                "link_end": "</a>",
+                "lamps": ", ".join(map(str, missing)),
+            },
+            last_step=False,
+        )
+
+    async def async_step_upload(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Read a file and check it."""
+        entry: WagoConfigEntry = self.config_entry
+        if entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="not_loaded")
+        errors: dict[str, str] = {}
+        placeholders = {"where": "", "detail": ""}
+        if user_input is not None:
+            try:
+                self._file = parse(
+                    await self.hass.async_add_executor_job(
+                        _read_upload, self.hass, user_input[CONF_FILE]
+                    )
+                )
+                await async_plan(entry, self._file)
+            except TransferError as e:
+                errors["base"] = e.key
+                placeholders = e.placeholders
+            except TimeoutError, RuntimeError:
+                errors["base"] = "still_reading"
+            else:
+                return await self.async_step_confirm()
+        return self.async_show_form(
+            step_id="upload",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(CONF_FILE): FileSelector(
+                        FileSelectorConfig(accept=".yaml,.yml")
+                    )
+                }
+            ),
+            errors=errors,
+            description_placeholders=placeholders,
+            last_step=False,
+        )
+
+    async def async_step_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the changes and make them.
+
+        Switching on DALI needs its own consent, as no other program may use it then.
+        """
+        entry: WagoConfigEntry = self.config_entry
+        if entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="not_loaded")
+        errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {"error": ""}
+        try:
+            # Compared again, because something may have changed while the dialog was open
+            plan = await async_plan(entry, self._file)
+        except TransferError, TimeoutError, RuntimeError:
+            return self.async_abort(reason="changed_meanwhile")
+        starts_dali = plan.options.get(CONF_DALI, False) and not entry.options.get(
+            CONF_DALI, False
+        )
+        if user_input is not None:
+            if starts_dali and not user_input[CONF_DALI]:
+                plan.options[CONF_DALI] = False
+            try:
+                await async_write_lamps(plan)
+            except (DaliError, ModbusError, RuntimeError) as e:
+                errors["base"] = "not_stored"
+                placeholders["error"] = str(e)
+            else:
+                async_apply(self.hass, entry, plan)
+                return self.async_create_entry(data=plan.options)
+        elif not (
+            plan.add
+            or plan.change
+            or plan.remove
+            or plan.write
+            or plan.changed_options
+            or plan.title != entry.title
+        ):
+            return self.async_abort(reason="no_changes")
+
+        texts = await async_get_translations(
+            self.hass, self.hass.config.language, "options", {DOMAIN}
+        )
+        labels = [
+            texts.get(f"component.{DOMAIN}.options.step.settings.data.{key}", key)
+            for key in plan.changed_options
+        ]
+        renamed = [plan.title] if plan.title != entry.title else []
+        placeholders |= {
+            key: ", ".join(names) or "–"
+            for key, names in {
+                "added": [subentry.title for subentry in plan.add],
+                "changed": renamed + [title for _, title, _ in plan.change],
+                "removed": [subentry.title for subentry in plan.remove],
+                "options": labels,
+                "written": [title for title, _, _ in plan.write],
+            }.items()
+        }
+        fields: dict[Any, Any] = {}
+        if starts_dali:
+            fields[probatio.Required(CONF_DALI, default=False)] = BooleanSelector()
+        return self.async_show_form(
+            step_id="confirm",
+            data_schema=probatio.Schema(fields),
+            errors=errors,
+            description_placeholders=placeholders,
+            last_step=True,
+        )
+
+    async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Show all options."""
@@ -163,12 +339,8 @@ class WagoOptionsFlow(OptionsFlow):
             return self.async_abort(reason="not_loaded")
         errors: dict[str, str] = {}
         if user_input is not None:
-            if not set(user_input[CONF_IMMEDIATE]) <= set(user_input[CONF_BUTTONS]):
-                errors[CONF_IMMEDIATE] = "no_button"
-            elif user_input[CONF_AUTO_LEARN] and not user_input[CONF_PERSONS]:
-                errors[CONF_PERSONS] = "no_person"
-            elif user_input[CONF_FROM] >= user_input[CONF_TO]:
-                errors[CONF_TO] = "too_early"
+            if problem := check_options(user_input):
+                errors[problem[0]] = problem[1]
             else:
                 return self.async_create_entry(data=user_input)
         inputs = [
@@ -198,7 +370,7 @@ class WagoOptionsFlow(OptionsFlow):
             }
         )
         return self.async_show_form(
-            step_id="init",
+            step_id="settings",
             data_schema=self.add_suggested_values_to_schema(
                 schema, user_input or entry.options
             ),

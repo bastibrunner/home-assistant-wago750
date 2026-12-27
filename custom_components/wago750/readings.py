@@ -137,7 +137,7 @@ def _sources(hub: Hub) -> dict[str, tuple[Module, AnalogInput | Counter]]:
     return result
 
 
-def _number() -> NumberSelector:
+def any_number_field() -> NumberSelector:
     """Return a field for any number."""
     return NumberSelector(NumberSelectorConfig(mode=NumberSelectorMode.BOX, step="any"))
 
@@ -275,7 +275,9 @@ class ReadingFlow(ConfigSubentryFlow):
             values = {CONF_FACTOR: SUGGESTED_FACTORS.get(module.type.name, 1)}
             if self.source == SOURCE_RECONFIGURE:
                 values |= self._get_reconfigure_subentry().data
-        schema = probatio.Schema({probatio.Required(key): _number() for key in fields})
+        schema = probatio.Schema(
+            {probatio.Required(key): any_number_field() for key in fields}
+        )
         quantity = QUANTITIES[self._data[CONF_QUANTITY]]
         return self.async_show_form(
             step_id=step,

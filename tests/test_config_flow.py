@@ -55,6 +55,9 @@ async def test_options(hass: HomeAssistant, set_up: SetUp) -> None:
 
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "settings"}
+    )
+    flow = await hass.config_entries.options.async_configure(
         flow["flow_id"],
         {CONF_BUTTONS: ["1:2"], CONF_IMMEDIATE: ["1:3"], CONF_DALI: False},
     )

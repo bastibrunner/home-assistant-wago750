@@ -40,6 +40,14 @@
     "step": {
       "init": {
         "title": "Optionen",
+        "menu_options": {
+          "settings": "Eingänge, DALI und Anlernen",
+          "download": "Konfiguration herunterladen",
+          "upload": "Konfiguration hochladen"
+        }
+      },
+      "settings": {
+        "title": "Eingänge, DALI und Anlernen",
         "data": {
           "buttons": "Eingänge mit Tastern",
           "immediate": "Taster ohne Doppeldruck",
@@ -59,15 +67,51 @@
           "persons": "Handys, die oft zu Hause bleiben, hier weglassen.",
           "learn_to": "Danach beginnt kein weiteres Rollo mehr."
         }
+      },
+      "download": {
+        "title": "Konfiguration herunterladen",
+        "description": "{link}YAML-Datei herunterladen{link_end}\n\nSie enthält die Optionen, Messwerte, Dimmer, Rollos, Gruppen und Szenen. Der Inhalt von Gruppen und Szenen ist nur bei eingeschaltetem DALI dabei. Der Link gilt 30 Minuten."
+      },
+      "upload": {
+        "title": "Konfiguration hochladen",
+        "description": "Vor dem Übernehmen wird gezeigt, was sich ändert. Abschnitte, die in der Datei fehlen, bleiben unverändert. Einträge, die in einem vorhandenen Abschnitt fehlen, werden gelöscht. Die Adresse der Steuerung wird nicht übernommen.",
+        "data": {
+          "file": "YAML-Datei"
+        }
+      },
+      "confirm": {
+        "title": "Änderungen übernehmen",
+        "description": "**Neu:** {added}\n\n**Geändert:** {changed}\n\n**Gelöscht:** {removed}\n\n**Geänderte Optionen:** {options}\n\n**In die Lampen geschrieben:** {written}\n\nGelöschte Gruppen und Szenen verschwinden auch aus den Lampen. War DALI bisher aus, wird nichts in die Lampen geschrieben; dann die Datei danach noch einmal hochladen. Die Steuerung verbindet sich neu, und fahrende Rollos halten an.",
+        "data": {
+          "dali": "DALI einschalten"
+        },
+        "data_description": {
+          "dali": "Nur einschalten, wenn kein anderes Programm wie OpenHAB das DALI-Modul benutzt. Sonst bleibt DALI aus, und der Rest wird übernommen."
+        }
       }
     },
     "error": {
       "no_button": "Nur Eingänge auswählen, die auch als Taster ausgewählt sind",
       "no_person": "Mindestens eine Person auswählen",
-      "too_early": "Muss nach dem frühesten Zeitpunkt liegen"
+      "too_early": "Muss nach dem frühesten Zeitpunkt liegen",
+      "lamps_missing": "Lampe {lamps} antwortet nicht. Der Inhalt der Gruppen und Szenen dieses DALI-Moduls fehlt deshalb in der Datei.",
+      "still_reading": "Die Szenen werden noch gelesen. Bitte gleich noch einmal versuchen.",
+      "not_stored": "In den Lampen wurde nicht alles gespeichert: {error}",
+      "file_not_yaml": "Die Datei ist kein gültiges YAML: {detail}",
+      "file_other": "Das ist keine Konfiguration dieser Integration",
+      "file_version": "Version {detail} der Datei wird nicht unterstützt",
+      "file_invalid": "Ungültige Angabe bei „{where}“: {detail}",
+      "file_modules": "Die Datei passt nicht zu dieser Steuerung. Modul {where} (Datei / Steuerung): {detail}",
+      "file_channel": "{where}: {detail} gibt es nicht oder ist dafür nicht geeignet",
+      "file_used_twice": "{where}: {detail} ist doppelt vergeben",
+      "file_combination": "{where}: Diese Angaben passen nicht zusammen: {detail}",
+      "file_lamp": "{where}: Lampe {detail} ist nicht bekannt"
     },
     "abort": {
-      "not_loaded": "Zum Ändern der Optionen muss die Steuerung verbunden sein"
+      "not_loaded": "Dafür muss die Steuerung verbunden sein",
+      "still_reading": "Die Szenen werden noch gelesen. Bitte gleich noch einmal versuchen.",
+      "no_changes": "Die Datei entspricht der jetzigen Konfiguration",
+      "changed_meanwhile": "Die Konfiguration hat sich inzwischen geändert. Bitte die Datei noch einmal hochladen."
     }
   },
   "device": {

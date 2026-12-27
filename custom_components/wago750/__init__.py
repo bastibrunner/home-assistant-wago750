@@ -48,6 +48,7 @@ from .shutters import (
     shutters_of,
 )
 from .stored import CONF_MODULE, async_clear, check_subentries
+from .transfer import ConfigView
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -66,8 +67,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions."""
+    """Register the actions and the download of the configuration."""
     async_register_actions(hass)
+    hass.http.register_view(ConfigView)
     return True
 
 
@@ -158,6 +160,9 @@ def _follow_changes(entry: WagoConfigEntry) -> None:
     settings = _settings(entry)
 
     async def update(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
+        nonlocal settings
+        # An import makes many changes at once; each of them calls this function
+        await asyncio.sleep(0)
         async with lock:
             while deleted := known.keys() - entry.subentries.keys():
                 subentry = known.pop(deleted.pop())
@@ -174,6 +179,7 @@ def _follow_changes(entry: WagoConfigEntry) -> None:
                 for key, shutter in shutters_of(hass, entry).items():
                     shutter.set_subentry(entry.subentries[key])
                 return
+            settings = _settings(entry)
             await hass.config_entries.async_reload(entry.entry_id)
 
     entry.async_on_unload(entry.add_update_listener(update))
