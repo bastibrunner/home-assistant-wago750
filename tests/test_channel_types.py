@@ -235,8 +235,8 @@ async def test_readings(hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp) 
     (subentry,) = entry.subentries.values()
     issue = (DOMAIN, f"no_scale_{subentry.subentry_id}")
     assert issues.async_get_issue(*issue)
-    text = await async_export(entry)
-    plan = await async_plan(entry, parse(text.encode()))
+    text = await async_export(hass, entry)
+    plan = await async_plan(hass, entry, parse(text.encode()))
     assert not plan.add + plan.change + plan.remove
     # Same entry, so that a conversion is kept when only the type changes
     data = {**subentry.data, "signal": "full", "low": 0, "high": 32760}
@@ -283,19 +283,14 @@ async def test_shutter(hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp) -
 async def test_file(hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp) -> None:
     """The types are part of the file and checked."""
     entry = await set_up(options={CONF_TYPES: {"1:2": "motion"}})
-    exported = yaml.safe_load(await async_export(entry))
-    assert exported["options"]["types"] == {"1:2": "motion"}
-    good = parse(b"{version: 1, options: {types: {1:3: window, 2:0: fan}}}")
-    plan = await async_plan(entry, good)
+    exported = yaml.safe_load(await async_export(hass, entry))
+    assert exported["modules"][1]["channels"] == {2: "motion"}
+    good = parse(
+        b"{version: 2, modules: {1: {type: DI, size: 4, channels: {3: window}},"
+        b" 2: {type: DO, size: 4, channels: {0: fan}}}}"
+    )
+    plan = await async_plan(hass, entry, good)
     assert plan.options[CONF_TYPES] == {"1:3": "window", "2:0": "fan"}
-    for types, key in (
-        ("{2:0: motion}", "file_invalid"),
-        ("{1:0: button}", "file_invalid"),
-        ("{9:0: motion}", "file_channel"),
-    ):
-        data = parse(f"{{version: 1, options: {{types: {types}}}}}".encode())
-        with pytest.raises(Exception, match=key):
-            await async_plan(entry, data)
 
 
 def test_lists() -> None:

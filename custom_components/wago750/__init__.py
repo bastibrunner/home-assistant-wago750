@@ -4,18 +4,8 @@ import asyncio
 import contextlib
 from typing import Any
 
-from wg750xxx.core import (
-    AnalogInput,
-    Channel,
-    Counter,
-    DaliError,
-    DaliModule,
-    DigitalInput,
-    ModbusError,
-    Module,
-)
+from wg750xxx.core import DaliError, DaliModule, ModbusError, Module
 
-from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
@@ -37,7 +27,7 @@ from .const import (
     SUBENTRY_GROUP,
     SUBENTRY_SHUTTER,
 )
-from .entity import dali_modules, device_identifiers
+from .entity import dali_modules, device_identifiers, find_device, register_channel
 from .hub import WagoConfigEntry, create_hub, describe_modules, input_key
 from .learning import async_setup_learning
 from .readings import async_check_scales
@@ -233,7 +223,7 @@ def _register_devices(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
     for module in hub.modules:
         for channel in module.channels:
             if kind_of(channel) and platform_of(entry, module, channel):
-                _register_channel(registry, entry, devices[module.id], module, channel)
+                register_channel(registry, entry, devices[module.id], module, channel)
     for module, dali in dali_modules(hub):
         for lamp in dali.lamps.values():
             registry.async_get_or_create(
@@ -249,13 +239,13 @@ def _register_devices(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
         for channel in module.channels:
             # Reading, dimmer or shutter instead of the channel, or nothing is connected
             if kind_of(channel) and not platform_of(entry, module, channel):
-                old = _find_device(registry, entry, channel)
+                old = find_device(registry, entry, channel)
                 if old is not None:
                     rooms[input_key(module, channel)] = old.area_id
                     registry.async_remove_device(old.id)
     for subentry in entry.subentries.values():
         module_device = by_index.get(subentry.data[CONF_MODULE])
-        is_new = _find_device(registry, entry, subentry) is None
+        is_new = find_device(registry, entry, subentry) is None
         device = registry.async_get_or_create(
             config_entry_id=entry.entry_id,
             config_subentry_id=subentry.subentry_id,
@@ -266,47 +256,6 @@ def _register_devices(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
         key = subentry.data.get(CONF_CHANNEL, subentry.data.get(CONF_UP))
         if is_new and device.area_id is None and (area_id := rooms.get(key)):
             registry.async_update_device(device.id, area_id=area_id)
-
-
-def _find_device(
-    registry: dr.DeviceRegistry,
-    entry: WagoConfigEntry,
-    item: Channel | ConfigSubentry,
-) -> dr.DeviceEntry | None:
-    """Return the device of a channel or subentry, None if there is none yet."""
-    return registry.async_get_device_by_identifier(
-        next(iter(device_identifiers(entry, item))), entry.entry_id
-    )
-
-
-def _register_channel(
-    registry: dr.DeviceRegistry,
-    entry: WagoConfigEntry,
-    module_device: dr.DeviceEntry,
-    module: Module,
-    channel: Channel,
-) -> None:
-    """Create the device of a channel."""
-    is_new = _find_device(registry, entry, channel) is None
-    is_input = isinstance(channel, (DigitalInput, AnalogInput))
-    device = registry.async_get_or_create(
-        config_entry_id=entry.entry_id,
-        identifiers=device_identifiers(entry, channel),
-        translation_key=(
-            "counter"
-            if isinstance(channel, Counter)
-            else ("input" if is_input else "output")
-        ),
-        translation_placeholders={
-            "number": str(module.index),
-            "type": module.type.name,
-            "channel": str(channel.config.index),
-        },
-        via_device_id=module_device.id,
-    )
-    if is_new and device.area_id is None and module_device.area_id:
-        # Before, the channels belonged to the module and were in its room
-        registry.async_update_device(device.id, area_id=module_device.area_id)
 
 
 async def _read_version(

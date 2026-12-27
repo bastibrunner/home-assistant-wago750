@@ -56,6 +56,7 @@ from .readings import ReadingFlow
 from .shutters import ShutterFlow
 from .stored import GroupFlow, SceneFlow
 from .transfer import (
+    CHANNEL_OPTIONS,
     URL,
     TransferError,
     async_apply,
@@ -201,7 +202,7 @@ class WagoOptionsFlow(OptionsFlow):
             return await self.async_step_init()
         entry: WagoConfigEntry = self.config_entry
         try:
-            await async_export(entry)
+            await async_export(self.hass, entry)
         except TimeoutError, RuntimeError:
             return self.async_abort(reason="still_reading")
         missing = missing_lamps(entry)
@@ -238,7 +239,7 @@ class WagoOptionsFlow(OptionsFlow):
                         _read_upload, self.hass, user_input[CONF_FILE]
                     )
                 )
-                await async_plan(entry, self._file)
+                await async_plan(self.hass, entry, self._file)
             except TransferError as e:
                 errors["base"] = e.key
                 placeholders = e.placeholders
@@ -274,7 +275,7 @@ class WagoOptionsFlow(OptionsFlow):
         placeholders: dict[str, str] = {"error": ""}
         try:
             # Compared again, because something may have changed while the dialog was open
-            plan = await async_plan(entry, self._file)
+            plan = await async_plan(self.hass, entry, self._file)
         except TransferError, TimeoutError, RuntimeError:
             return self.async_abort(reason="changed_meanwhile")
         starts_dali = plan.options.get(CONF_DALI, False) and not entry.options.get(
@@ -296,6 +297,7 @@ class WagoOptionsFlow(OptionsFlow):
             or plan.change
             or plan.remove
             or plan.write
+            or plan.channels
             or plan.changed_options
             or plan.title != entry.title
         ):
@@ -307,6 +309,7 @@ class WagoOptionsFlow(OptionsFlow):
         labels = [
             texts.get(f"component.{DOMAIN}.options.step.settings.data.{key}", key)
             for key in plan.changed_options
+            if key not in CHANNEL_OPTIONS
         ]
         renamed = [plan.title] if plan.title != entry.title else []
         placeholders |= {
@@ -316,6 +319,7 @@ class WagoOptionsFlow(OptionsFlow):
                 "changed": renamed + [title for _, title, _ in plan.change],
                 "removed": [subentry.title for subentry in plan.remove],
                 "options": labels,
+                "channels": plan.channels,
                 "written": [title for title, _, _ in plan.write],
             }.items()
         }

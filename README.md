@@ -99,15 +99,58 @@ In den Optionen lässt sich „Rollos regelmäßig anlernen“ einschalten: etwa
 
 ## Konfiguration sichern und übertragen
 
-Unter „Einstellungen → Geräte & Dienste → WAGO 750“ das Zahnrad der Steuerung öffnen. Dort gibt es „Konfiguration herunterladen“ und „Konfiguration hochladen“. Die YAML-Datei enthält Optionen, Messwerte, Dimmer, Rollos, Gruppen und Szenen und lässt sich von Hand bearbeiten.
+Unter „Einstellungen → Geräte & Dienste → WAGO 750“ das Zahnrad der Steuerung öffnen. Dort gibt es „Konfiguration herunterladen“ und „Konfiguration hochladen“. Die YAML-Datei lässt sich von Hand bearbeiten. Alles zu einem Kanal steht an einer Stelle, bei seinem Modul:
 
+```yaml
+version: 2
+modules:
+  1:
+    type: DI
+    size: 4
+    channels:
+      0: {name: Taster Flur, type: button, inverted: true}
+      1: {name: Taster Rollo, type: button, double_tap: false}
+      2: {name: Fenster Bad, type: window, inverted: true}
+      3: unused # Kurzform, wenn es nur den Typ gibt
+  2:
+    type: DO
+    size: 4
+    channels:
+      2: {name: Licht Keller, type: light}
+  3:
+    type: '459'
+    size: 4
+    channels:
+      0: {name: Temperatur Bad, type: temperature, signal: full, low: 0, high: 50}
+  4:
+    type: '559'
+    size: 4
+    channels:
+      0: {name: Licht Bad, type: dimmer, minimum: 4000, maximum: 28000, curve: 30}
+shutters:
+- {name: Rollo Bad, up: '2:0', down: '2:1', up_time: 22, down_time: 22}
+learning:
+  enabled: false
+  persons: []
+  from: '10:00:00'
+  to: '15:00:00'
+dali:
+  enabled: false
+  groups: []
+  scenes: []
+```
+
+- **Kanäle:** Die Nummern beginnen bei 0. Kanäle ohne besondere Angaben fehlen beim Herunterladen. Ein falscher Typ wird mit der Liste der möglichen abgelehnt. Messwerte und Dimmer brauchen einen Namen, nicht benutzte Kanäle dürfen keinen haben.
+- **Rollos:** Sie brauchen zwei Kanäle und haben deshalb einen eigenen Abschnitt. Ihre Relais dürfen nicht zugleich beim Modul stehen.
 - **Prüfung:** Vor dem Übernehmen zeigt der Dialog, was neu ist, geändert und gelöscht wird. Passt etwas nicht, wird nichts geändert.
-- **Fehlende Angaben:** Fehlt ein ganzer Abschnitt wie `shutters`, bleibt er unverändert. Fehlt ein Eintrag in einem vorhandenen Abschnitt, wird er gelöscht. Ein leerer Abschnitt (`shutters: []`) löscht alle.
-- **Wiedererkennen:** Einträge werden an ihrem Kanal erkannt, sonst am Namen. Entitäten, Verlauf und Automatisierungen bleiben dabei erhalten.
+- **Fehlende Angaben:** Ein Modul oder Abschnitt, der in der Datei fehlt, bleibt unverändert. So lässt sich auch ein einzelnes Modul hochladen. Fehlt ein Kanal in `channels` seines Moduls, wird er zurückgesetzt. Fehlt ein Rollo, eine Gruppe oder eine Szene im vorhandenen Abschnitt, wird sie gelöscht; ein leerer Abschnitt (`shutters: []`) löscht alle.
+- **Namen:** Es sind dieselben wie beim Umbenennen des Geräts in Home Assistant. Neue Entitäten bekommen eine passende ID, vorhandene behalten ihre.
+- **Wiedererkennen:** Einträge werden an ihrem Kanal erkannt, Messwerte, Dimmer und Rollos sonst am Namen. Entitäten, Verlauf und Automatisierungen bleiben dabei erhalten.
 - **Andere Steuerung:** Die Module in der Datei müssen an denselben Positionen stecken. Adresse und Port stehen nur zur Information in der Datei. Nach einer Neuinstallation zuerst die Steuerung hinzufügen, dann die Datei hochladen.
 - **DALI:** Was zu Gruppen und Szenen gehört, wird nur bei eingeschaltetem DALI gesichert und in die Lampen geschrieben. War DALI beim Hochladen aus, die Datei danach noch einmal hochladen. Einschalten muss man DALI im Dialog ausdrücklich.
+- **Alte Dateien** mit `version: 1` werden nicht mehr angenommen. Die Konfiguration dann neu herunterladen.
 
-Nicht enthalten sind Räume, geänderte Namen und Entitäts-IDs aus Home Assistant, Automatisierungen, Positionen der Rollos sowie die übrigen Einstellungen der DALI-Lampen wie Grenzwerte und Dimmzeit. Bis auf die Lampeneinstellungen sichert das alles ein Backup von Home Assistant.
+Nicht enthalten sind Räume, Entitäts-IDs, Namen von DALI-Lampen und Modulen, geänderte Namen einzelner Entitäten, Automatisierungen, Positionen der Rollos sowie die übrigen Einstellungen der DALI-Lampen wie Grenzwerte und Dimmzeit. Bis auf die Lampeneinstellungen sichert das alles ein Backup von Home Assistant.
 
 ## Vorlagen für Automatisierungen
 
