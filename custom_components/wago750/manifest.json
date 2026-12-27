@@ -3,6 +3,7 @@
   "name": "WAGO 750",
   "codeowners": ["@bastibrunner"],
   "config_flow": true,
+  "dependencies": ["file_upload", "http"],
   "documentation": "https://github.com/bastibrunner/home-assistant-wago750",
   "integration_type": "hub",
   "iot_class": "local_polling",

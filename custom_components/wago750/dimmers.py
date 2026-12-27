@@ -63,7 +63,7 @@ def to_brightness(raw: int, data: Mapping[str, Any]) -> int:
     return max(1, round(share * 255))
 
 
-def _number(minimum: float, maximum: float, step: float) -> NumberSelector:
+def number_field(minimum: float, maximum: float, step: float) -> NumberSelector:
     """Return a field for a number."""
     return NumberSelector(
         NumberSelectorConfig(
@@ -138,9 +138,9 @@ class DimmerFlow(ConfigSubentryFlow):
                         mode=SelectSelectorMode.DROPDOWN,
                     )
                 ),
-                probatio.Required(CONF_MINIMUM): _number(0, FULL_SCALE, 1),
-                probatio.Required(CONF_MAXIMUM): _number(1, FULL_SCALE, 1),
-                probatio.Required(CONF_CURVE): _number(1, 1000, 0.1),
+                probatio.Required(CONF_MINIMUM): number_field(0, FULL_SCALE, 1),
+                probatio.Required(CONF_MAXIMUM): number_field(1, FULL_SCALE, 1),
+                probatio.Required(CONF_CURVE): number_field(1, 1000, 0.1),
             }
         )
         return self.async_show_form(

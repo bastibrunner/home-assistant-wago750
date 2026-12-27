@@ -26,6 +26,8 @@ from homeassistant.const import (
     UnitOfTemperature,
     UnitOfVolume,
 )
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -37,7 +39,7 @@ from homeassistant.helpers.selector import (
     TextSelector,
 )
 
-from .const import CONF_CHANNEL, SUBENTRY_READING
+from .const import CONF_CHANNEL, DOMAIN, SUBENTRY_READING
 from .entity import channels_of
 from .hub import WagoConfigEntry, input_key
 
@@ -112,8 +114,9 @@ def find_reading(
 
 
 def convert(raw: int, data: dict[str, Any], *, counter: bool = False) -> float | None:
-    """Convert the number of the module, None if it can not be valid."""
-    signal = data[CONF_SIGNAL]
+    """Convert the number of the module, None if it can not be valid or has no scale."""
+    if (signal := data.get(CONF_SIGNAL)) is None:
+        return None
     if signal == SIGNAL_STEP:
         factor = data[CONF_FACTOR]
         # A counter running backwards from 0 continues at the upper end
@@ -137,9 +140,30 @@ def _sources(hub: Hub) -> dict[str, tuple[Module, AnalogInput | Counter]]:
     return result
 
 
-def _number() -> NumberSelector:
+def any_number_field() -> NumberSelector:
     """Return a field for any number."""
     return NumberSelector(NumberSelectorConfig(mode=NumberSelectorMode.BOX, step="any"))
+
+
+@callback
+def async_check_scales(hass: HomeAssistant, entry: WagoConfigEntry) -> None:
+    """Tell the user which readings have no value, as their type was only chosen."""
+    for subentry in entry.subentries.values():
+        if subentry.subentry_type != SUBENTRY_READING:
+            continue
+        issue_id = f"no_scale_{subentry.subentry_id}"
+        if CONF_SIGNAL in subentry.data:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+        else:
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="no_scale",
+                translation_placeholders={"name": subentry.title},
+            )
 
 
 class ReadingFlow(ConfigSubentryFlow):
@@ -275,7 +299,9 @@ class ReadingFlow(ConfigSubentryFlow):
             values = {CONF_FACTOR: SUGGESTED_FACTORS.get(module.type.name, 1)}
             if self.source == SOURCE_RECONFIGURE:
                 values |= self._get_reconfigure_subentry().data
-        schema = probatio.Schema({probatio.Required(key): _number() for key in fields})
+        schema = probatio.Schema(
+            {probatio.Required(key): any_number_field() for key in fields}
+        )
         quantity = QUANTITIES[self._data[CONF_QUANTITY]]
         return self.async_show_form(
             step_id=step,

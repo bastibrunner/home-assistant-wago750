@@ -538,7 +538,7 @@ class Shutter:
             func()
 
 
-def _seconds() -> NumberSelector:
+def seconds_field() -> NumberSelector:
     """Return a field for a time."""
     return NumberSelector(
         NumberSelectorConfig(
@@ -628,8 +628,8 @@ class ShutterFlow(ConfigSubentryFlow):
             probatio.Required(CONF_NAME): TextSelector(),
             probatio.Required(CONF_UP): relay,
             probatio.Required(CONF_DOWN): relay,
-            probatio.Optional(CONF_UP_TIME): _seconds(),
-            probatio.Optional(CONF_DOWN_TIME): _seconds(),
+            probatio.Optional(CONF_UP_TIME): seconds_field(),
+            probatio.Optional(CONF_DOWN_TIME): seconds_field(),
             probatio.Optional(CONF_CONTACT): EntitySelector(
                 EntitySelectorConfig(domain="binary_sensor")
             ),

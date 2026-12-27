@@ -2,17 +2,16 @@
 
 from typing import override
 
-from wg750xxx.core import AnalogOutput, Lamp, Module
+from wg750xxx.core import AnalogOutput, Lamp
 
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
-from homeassistant.const import EntityCategory, UnitOfTime
+from homeassistant.const import EntityCategory, Platform, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import SUBENTRY_DIMMER
+from .channel_types import platform_of
 from .entity import ChannelEntity, WagoEntity, channels_of, command_errors, device_link
 from .hub import WagoConfigEntry
-from .readings import find_reading
 
 
 async def async_setup_entry(
@@ -22,9 +21,9 @@ async def async_setup_entry(
 ) -> None:
     """Create the entities."""
     async_add_entities(
-        AnalogOutputEntity(entry, module, channel)
+        AnalogOutputEntity(entry, channel)
         for module, channel in channels_of(entry.runtime_data, AnalogOutput)
-        if find_reading(entry, module, channel, SUBENTRY_DIMMER) is None
+        if platform_of(entry, module, channel) is Platform.NUMBER
     )
     async_add_entities(
         FadeTimeEntity(entry, lamp) for _, lamp in channels_of(entry.runtime_data, Lamp)
@@ -34,15 +33,12 @@ async def async_setup_entry(
 class AnalogOutputEntity(ChannelEntity[AnalogOutput], NumberEntity):
     """Analog output."""
 
-    _attr_translation_key = "output"
     _attr_mode = NumberMode.BOX
     _attr_native_step = 1
 
-    def __init__(
-        self, entry: WagoConfigEntry, module: Module, channel: AnalogOutput
-    ) -> None:
+    def __init__(self, entry: WagoConfigEntry, channel: AnalogOutput) -> None:
         """Create the entity with the limits of the module."""
-        super().__init__(entry, module, channel)
+        super().__init__(entry, channel)
         self._attr_native_min_value = channel.minimum
         self._attr_native_max_value = channel.maximum
 

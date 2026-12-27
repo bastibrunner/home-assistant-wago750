@@ -40,6 +40,14 @@
     "step": {
       "init": {
         "title": "Optionen",
+        "menu_options": {
+          "settings": "Eingänge, DALI und Anlernen",
+          "download": "Konfiguration herunterladen",
+          "upload": "Konfiguration hochladen"
+        }
+      },
+      "settings": {
+        "title": "Eingänge, DALI und Anlernen",
         "data": {
           "buttons": "Eingänge mit Tastern",
           "immediate": "Taster ohne Doppeldruck",
@@ -48,7 +56,8 @@
           "auto_learn": "Rollos regelmäßig anlernen",
           "persons": "Nur wenn diese Personen weg sind",
           "learn_from": "Frühestens um",
-          "learn_to": "Spätestens um"
+          "learn_to": "Spätestens um",
+          "types": "Typen der Kanäle"
         },
         "data_description": {
           "buttons": "Position des Moduls (Typ): Eingang, gezählt wie in der Bibliothek. Diese Eingänge melden Tastendrücke statt an und aus.",
@@ -59,15 +68,51 @@
           "persons": "Handys, die oft zu Hause bleiben, hier weglassen.",
           "learn_to": "Danach beginnt kein weiteres Rollo mehr."
         }
+      },
+      "download": {
+        "title": "Konfiguration herunterladen",
+        "description": "{link}YAML-Datei herunterladen{link_end}\n\nSie enthält die Optionen, Messwerte, Dimmer, Rollos, Gruppen und Szenen. Der Inhalt von Gruppen und Szenen ist nur bei eingeschaltetem DALI dabei. Der Link gilt 30 Minuten."
+      },
+      "upload": {
+        "title": "Konfiguration hochladen",
+        "description": "Vor dem Übernehmen wird gezeigt, was sich ändert. Abschnitte, die in der Datei fehlen, bleiben unverändert. Einträge, die in einem vorhandenen Abschnitt fehlen, werden gelöscht. Die Adresse der Steuerung wird nicht übernommen.",
+        "data": {
+          "file": "YAML-Datei"
+        }
+      },
+      "confirm": {
+        "title": "Änderungen übernehmen",
+        "description": "**Neu:** {added}\n\n**Geändert:** {changed}\n\n**Gelöscht:** {removed}\n\n**Geänderte Optionen:** {options}\n\n**In die Lampen geschrieben:** {written}\n\nGelöschte Gruppen und Szenen verschwinden auch aus den Lampen. War DALI bisher aus, wird nichts in die Lampen geschrieben; dann die Datei danach noch einmal hochladen. Die Steuerung verbindet sich neu, und fahrende Rollos halten an.",
+        "data": {
+          "dali": "DALI einschalten"
+        },
+        "data_description": {
+          "dali": "Nur einschalten, wenn kein anderes Programm wie OpenHAB das DALI-Modul benutzt. Sonst bleibt DALI aus, und der Rest wird übernommen."
+        }
       }
     },
     "error": {
       "no_button": "Nur Eingänge auswählen, die auch als Taster ausgewählt sind",
       "no_person": "Mindestens eine Person auswählen",
-      "too_early": "Muss nach dem frühesten Zeitpunkt liegen"
+      "too_early": "Muss nach dem frühesten Zeitpunkt liegen",
+      "lamps_missing": "Lampe {lamps} antwortet nicht. Der Inhalt der Gruppen und Szenen dieses DALI-Moduls fehlt deshalb in der Datei.",
+      "still_reading": "Die Szenen werden noch gelesen. Bitte gleich noch einmal versuchen.",
+      "not_stored": "In den Lampen wurde nicht alles gespeichert: {error}",
+      "file_not_yaml": "Die Datei ist kein gültiges YAML: {detail}",
+      "file_other": "Das ist keine Konfiguration dieser Integration",
+      "file_version": "Version {detail} der Datei wird nicht unterstützt",
+      "file_invalid": "Ungültige Angabe bei „{where}“: {detail}",
+      "file_modules": "Die Datei passt nicht zu dieser Steuerung. Modul {where} (Datei / Steuerung): {detail}",
+      "file_channel": "{where}: {detail} gibt es nicht oder ist dafür nicht geeignet",
+      "file_used_twice": "{where}: {detail} ist doppelt vergeben",
+      "file_combination": "{where}: Diese Angaben passen nicht zusammen: {detail}",
+      "file_lamp": "{where}: Lampe {detail} ist nicht bekannt"
     },
     "abort": {
-      "not_loaded": "Zum Ändern der Optionen muss die Steuerung verbunden sein"
+      "not_loaded": "Dafür muss die Steuerung verbunden sein",
+      "still_reading": "Die Szenen werden noch gelesen. Bitte gleich noch einmal versuchen.",
+      "no_changes": "Die Datei entspricht der jetzigen Konfiguration",
+      "changed_meanwhile": "Die Konfiguration hat sich inzwischen geändert. Bitte die Datei noch einmal hochladen."
     }
   },
   "device": {
@@ -76,13 +121,19 @@
     },
     "lamp": {
       "name": "DALI-Lampe {number}"
+    },
+    "input": {
+      "name": "Modul {number} ({type}) Eingang {channel}"
+    },
+    "output": {
+      "name": "Modul {number} ({type}) Ausgang {channel}"
+    },
+    "counter": {
+      "name": "Modul {number} ({type}) Zähler"
     }
   },
   "entity": {
     "binary_sensor": {
-      "input": {
-        "name": "Eingang {number}"
-      },
       "lamp_failure": {
         "name": "Lampenausfall"
       },
@@ -103,7 +154,6 @@
     },
     "event": {
       "button": {
-        "name": "Taster {number}",
         "state_attributes": {
           "event_type": {
             "state": {
@@ -123,9 +173,6 @@
       }
     },
     "number": {
-      "output": {
-        "name": "Ausgang {number}"
-      },
       "fade_time": {
         "name": "Dimmzeit"
       }
@@ -135,17 +182,82 @@
         "name": "Szene {number}"
       }
     },
-    "sensor": {
-      "input": {
-        "name": "Eingang {number}"
+    "sensor": {},
+    "switch": {
+      "inverted": {
+        "name": "Umgekehrt"
       },
-      "counter": {
-        "name": "Zähler"
+      "double_tap": {
+        "name": "Doppeldruck erkennen"
       }
     },
-    "switch": {
-      "output": {
-        "name": "Ausgang {number}"
+    "select": {
+      "digital_input_type": {
+        "name": "Typ Eingang {number}",
+        "state": {
+          "switch": "Schalter",
+          "button": "Taster",
+          "motion": "Bewegungsmelder",
+          "occupancy": "Präsenzmelder",
+          "door": "Tür",
+          "window": "Fenster",
+          "garage_door": "Garagentor",
+          "smoke": "Rauchmelder",
+          "gas": "Gasmelder",
+          "moisture": "Wassermelder",
+          "vibration": "Erschütterung",
+          "tamper": "Sabotagekontakt",
+          "problem": "Störmeldung",
+          "running": "Betriebsmeldung",
+          "light": "Dämmerungsschalter",
+          "unused": "Nicht benutzt"
+        }
+      },
+      "digital_output_type": {
+        "name": "Typ Ausgang {number}",
+        "state": {
+          "switch": "Schalter",
+          "outlet": "Steckdose",
+          "light": "Licht",
+          "fan": "Ventilator",
+          "valve": "Ventil",
+          "shutter": "Rollo",
+          "unused": "Nicht benutzt"
+        }
+      },
+      "analog_input_type": {
+        "name": "Typ Eingang {number}",
+        "state": {
+          "raw": "Rohwert",
+          "temperature": "Temperatur (°C)",
+          "humidity": "Luftfeuchtigkeit (%)",
+          "current": "Strom (A)",
+          "voltage": "Spannung (V)",
+          "power": "Leistung (W)",
+          "pressure": "Druck (bar)",
+          "illuminance": "Beleuchtungsstärke (lx)",
+          "other": "Sonstiges, ohne Einheit",
+          "unused": "Nicht benutzt"
+        }
+      },
+      "analog_output_type": {
+        "name": "Typ Ausgang {number}",
+        "state": {
+          "number": "Zahl",
+          "dimmer": "Dimmbares Licht",
+          "unused": "Nicht benutzt"
+        }
+      },
+      "counter_type": {
+        "name": "Typ Zähler",
+        "state": {
+          "raw": "Rohwert",
+          "water": "Wasser (L)",
+          "gas": "Gas (m³)",
+          "energy": "Energie (kWh)",
+          "other": "Sonstiges, ohne Einheit",
+          "unused": "Nicht benutzt"
+        }
       }
     }
   },
@@ -194,6 +306,9 @@
     },
     "no_shutter": {
       "message": "{entity} ist kein Rollo dieser Integration"
+    },
+    "type_in_use": {
+      "message": "Der Kanal gehört zu „{name}“. Damit dessen Einstellungen nicht verloren gehen, zuerst „{name}“ auf der Seite der Integration löschen."
     }
   },
   "config_subentries": {
@@ -491,6 +606,10 @@
     "learning_connection": {
       "title": "{name} konnte nicht angelernt werden",
       "description": "Die Verbindung zur Steuerung wurde unterbrochen. Die bisherigen Laufzeiten gelten weiter. Mit „Anlernen“ am Rollo noch einmal versuchen oder die Zeiten von Hand eintragen."
+    },
+    "no_scale": {
+      "title": "{name} braucht noch eine Umrechnung",
+      "description": "Als Typ ist ein Messwert ausgewählt, aber noch nicht, wie er aus dem Rohwert des Moduls berechnet wird. Bis dahin ist der Wert unbekannt. Auf der Seite der Integration WAGO 750 beim Eintrag {name} „Messwert ändern“ öffnen."
     }
   },
   "selector": {

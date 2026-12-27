@@ -1,4 +1,4 @@
-"""DALI lamps and groups, and dimmers at analog outputs."""
+"""DALI lamps and groups, dimmers at analog outputs and lights at digital outputs."""
 
 from collections.abc import Iterable
 from typing import Any, override
@@ -8,6 +8,7 @@ from wg750xxx.core.dali import Group
 
 from homeassistant.components.light import ATTR_BRIGHTNESS, ColorMode, LightEntity
 from homeassistant.config_entries import ConfigSubentry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -17,6 +18,7 @@ from .const import SUBENTRY_DIMMER
 from .dimmers import to_brightness, to_raw
 from .entity import WagoEntity, channels_of, command_errors, dali_modules, device_link
 from .hub import WagoConfigEntry
+from .outputs import OutputEntity, outputs_of
 from .readings import find_reading
 from .stored import find_subentry
 
@@ -35,6 +37,9 @@ async def async_setup_entry(
                 [DimmerEntity(entry, channel, dimmer)],
                 config_subentry_id=dimmer.subentry_id,
             )
+    async_add_entities(
+        OutputLight(entry, channel) for channel in outputs_of(entry, Platform.LIGHT)
+    )
     for module, dali in dali_modules(entry.runtime_data):
         async_add_entities(LampEntity(entry, lamp) for lamp in dali.lamps.values())
         async_add_entities(
@@ -215,3 +220,10 @@ class DimmerEntity(WagoEntity, LightEntity):
         """Follow the output, which others may change as well."""
         await super().async_added_to_hass()
         self.async_on_remove(self._channel.subscribe(self._changed))
+
+
+class OutputLight(OutputEntity, LightEntity):
+    """Light that can only be switched on and off."""
+
+    _attr_color_mode = ColorMode.ONOFF
+    _attr_supported_color_modes = {ColorMode.ONOFF}
