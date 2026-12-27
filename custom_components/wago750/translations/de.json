@@ -71,7 +71,7 @@
       },
       "download": {
         "title": "Konfiguration herunterladen",
-        "description": "{link}YAML-Datei herunterladen{link_end}\n\nSie enthält die Kanäle mit Namen und Typ, Messwerte, Dimmer, Rollos, Gruppen, Szenen und Einstellungen. Der Inhalt von Gruppen und Szenen ist nur bei eingeschaltetem DALI dabei. Der Link gilt 30 Minuten."
+        "description": "{link}YAML-Datei herunterladen{link_end}\n\nSie enthält die Kanäle mit Namen, Bereich und Typ, Messwerte, Dimmer, Rollos, Gruppen, Szenen und Einstellungen. Der Inhalt von Gruppen und Szenen ist nur bei eingeschaltetem DALI dabei. Der Link gilt 30 Minuten."
       },
       "upload": {
         "title": "Konfiguration hochladen",
@@ -82,7 +82,7 @@
       },
       "confirm": {
         "title": "Änderungen übernehmen",
-        "description": "**Neu:** {added}\n\n**Geändert:** {changed}\n\n**Gelöscht:** {removed}\n\n**Geänderte Optionen:** {options}\n\n**Geänderte Kanäle:** {channels}\n\n**In die Lampen geschrieben:** {written}\n\nGelöschte Gruppen und Szenen verschwinden auch aus den Lampen. War DALI bisher aus, wird nichts in die Lampen geschrieben; dann die Datei danach noch einmal hochladen. Die Steuerung verbindet sich neu, und fahrende Rollos halten an.",
+        "description": "**Neu:** {added}\n\n**Geändert:** {changed}\n\n**Gelöscht:** {removed}\n\n**Geänderte Optionen:** {options}\n\n**Geänderte Kanäle:** {channels}\n\n**Neue Bereiche:** {new_areas}\n\n**Zugeordnete Bereiche:** {areas}\n\n**In die Lampen geschrieben:** {written}\n\nGelöschte Gruppen und Szenen verschwinden auch aus den Lampen. War DALI bisher aus, wird nichts in die Lampen geschrieben; dann die Datei danach noch einmal hochladen. Die Steuerung verbindet sich neu, und fahrende Rollos halten an.",
         "data": {
           "dali": "DALI einschalten"
         },
@@ -106,7 +106,7 @@
       "file_channel": "{where}: {detail} gibt es nicht oder ist dafür nicht geeignet",
       "file_used_twice": "{where}: {detail} ist doppelt vergeben",
       "file_combination": "{where}: Diese Angaben passen nicht zusammen: {detail}",
-      "file_name": "{where}: Ein nicht benutzter Kanal kann keinen Namen haben",
+      "file_name": "{where}: Ein nicht benutzter Kanal kann weder Namen noch Bereich haben",
       "file_relay": "{where} gehört zu einem Rollo und darf nicht zugleich beim Modul stehen",
       "file_missing": "{where}: Es fehlt: {detail}",
       "file_lamp": "{where}: Lampe {detail} ist nicht bekannt"

@@ -298,6 +298,7 @@ class WagoOptionsFlow(OptionsFlow):
             or plan.remove
             or plan.write
             or plan.channels
+            or plan.moved
             or plan.changed_options
             or plan.title != entry.title
         ):
@@ -320,9 +321,18 @@ class WagoOptionsFlow(OptionsFlow):
                 "removed": [subentry.title for subentry in plan.remove],
                 "options": labels,
                 "channels": plan.channels,
+                "new_areas": plan.new_areas,
                 "written": [title for title, _, _ in plan.write],
             }.items()
         }
+        # One line for each area
+        placeholders["areas"] = (
+            "".join(
+                f"\n- {area or '–'}: {', '.join(names)}"
+                for area, names in plan.moved.items()
+            )
+            or "–"
+        )
         fields: dict[Any, Any] = {}
         if starts_dali:
             fields[probatio.Required(CONF_DALI, default=False)] = BooleanSelector()

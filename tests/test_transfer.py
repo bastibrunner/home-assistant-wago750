@@ -15,7 +15,11 @@ from custom_components.wago750.transfer import TransferError, async_export, pars
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+)
 
 from .conftest import SetUp
 from .test_dali_setup import device_id
@@ -270,6 +274,73 @@ async def test_names(hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp) -> 
     assert entry.options["types"] == {}
 
 
+async def test_areas(
+    hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp, dali: DaliModule
+) -> None:
+    """Areas are found by name or alias, created, exported and only removed on demand."""
+    entry = await set_up(options={"types": {"2:3": "unused"}})
+    areas = ar.async_get(hass)
+    room = areas.async_create("Wohnzimmer", aliases={"Stube"}).id
+    text = (
+        _modules(
+            m1="0: {name: Taster, area: wohnzimmer, type: button}, 1: {area: Bad}",
+            m2="3: {name: Licht, area: Stube, type: light}",
+            m3="0: {name: Wärme, area: bad, type: other, signal: step, factor: 1}",
+        )[:-1]
+        + ", shutters: [{name: Rollo, area: Bad, up: 2:0, down: 2:1}],"
+        " dali: {groups: [{name: Gruppe, area: Wohnzimmer, module: 6, number: 1}]}}"
+    )
+    flow = await _upload(hass, entry, text)
+    shown = flow["description_placeholders"]
+    assert shown["new_areas"] == "Bad"
+    assert shown["areas"] == (
+        "\n- Bad: Rollo, 1:1, Wärme\n- Wohnzimmer: Gruppe, Taster, Licht"
+    )
+    assert len(areas.areas) == 1
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload:
+        await _confirm(hass, flow)
+    assert reload.call_count == 1
+    bath = areas.async_get_area_by_name("Bad").id
+    assert len(areas.areas) == 2
+    registry = dr.async_get(hass)
+
+    def area(name: str) -> str | None:
+        devices = dr.async_entries_for_config_entry(registry, "wago")
+        (device,) = (d for d in devices if name in (d.name_by_user, d.name))
+        return device.area_id
+
+    assert area("Taster") == area("Licht") == area("Gruppe") == room
+    assert area("Wärme") == area("Rollo") == bath
+
+    exported = await async_export(hass, entry)
+    data = yaml.safe_load(exported)
+    assert data["modules"][1]["channels"] == {
+        0: {"name": "Taster", "area": "Wohnzimmer", "type": "button"},
+        1: {"area": "Bad"},
+    }
+    assert list(data["modules"][3]["channels"][0])[:3] == ["name", "area", "type"]
+    assert data["shutters"][0]["area"] == "Bad"
+    assert data["dali"]["groups"][0]["area"] == "Wohnzimmer"
+    for same in (text, exported):
+        assert (await _upload(hass, entry, same))["reason"] == "no_changes"
+
+    # Without the field the area stays, only null removes it; no reload is needed
+    text = _modules(
+        m1="0: {name: Taster, type: button}, 1: {area: null}",
+        m3="0: {name: Wärme, area: null, type: other, signal: step, factor: 1}",
+    )
+    flow = await _upload(hass, entry, text)
+    assert flow["description_placeholders"]["areas"] == "\n- –: 1:1, Wärme"
+    with patch.object(hass.config_entries, "async_reload") as reload:
+        await _confirm(hass, flow)
+    assert not reload.called
+    assert area("Taster") == room
+    assert area("Wärme") is None
+    assert (await _upload(hass, entry, text))["reason"] == "no_changes"
+
+
 async def test_name_after_reading(
     hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp, dali: DaliModule
 ) -> None:
@@ -396,6 +467,12 @@ async def test_lamp_error(
         (_modules(m1="0: {type: door, double_tap: false}"), "file_combination", "1:0"),
         (_modules(m2="0: {type: light, inverted: true}"), "file_combination", "2:0"),
         (_modules(m1="0: {name: A, type: unused}"), "file_name", "1:0"),
+        (_modules(m1="0: {area: A, type: unused}"), "file_name", "1:0"),
+        (
+            _modules(m1="0: {area: ''}"),
+            "file_invalid",
+            "modules → 1 → channels → 0 → area",
+        ),
         (_modules(m3="0: temperature"), "file_missing", "3:0"),
         (_modules(m4="0: {name: A, type: dimmer, minimum: 9}"), "file_missing", "4:0"),
         (

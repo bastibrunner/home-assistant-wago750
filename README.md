@@ -113,7 +113,7 @@ modules:
     type: DI
     size: 4
     channels:
-      0: {name: Taster Flur, type: button, inverted: true}
+      0: {name: Taster Flur, area: Flur, type: button, inverted: true}
       1: {name: Taster Rollo, type: button, double_tap: false}
       2: {name: Fenster Bad, type: window, inverted: true}
       3: unused # Kurzform, wenn es nur den Typ gibt
@@ -133,7 +133,7 @@ modules:
     channels:
       0: {name: Licht Bad, type: dimmer, minimum: 4000, maximum: 28000, curve: 30}
 shutters:
-- {name: Rollo Bad, up: '2:0', down: '2:1', up_time: 22, down_time: 22}
+- {name: Rollo Bad, area: Bad, up: '2:0', down: '2:1', up_time: 22, down_time: 22}
 learning:
   enabled: false
   persons: []
@@ -145,17 +145,18 @@ dali:
   scenes: []
 ```
 
-- **Kanäle:** Die Nummern beginnen bei 0. Kanäle ohne besondere Angaben fehlen beim Herunterladen. Ein falscher Typ wird mit der Liste der möglichen abgelehnt. Messwerte und Dimmer brauchen einen Namen, nicht benutzte Kanäle dürfen keinen haben.
+- **Kanäle:** Die Nummern beginnen bei 0. Kanäle ohne besondere Angaben fehlen beim Herunterladen. Ein falscher Typ wird mit der Liste der möglichen abgelehnt. Messwerte und Dimmer brauchen einen Namen, nicht benutzte Kanäle dürfen weder Namen noch Bereich haben.
 - **Rollos:** Sie brauchen zwei Kanäle und haben deshalb einen eigenen Abschnitt. Ihre Relais dürfen nicht zugleich beim Modul stehen.
 - **Prüfung:** Vor dem Übernehmen zeigt der Dialog, was neu ist, geändert und gelöscht wird. Passt etwas nicht, wird nichts geändert.
 - **Fehlende Angaben:** Ein Modul oder Abschnitt, der in der Datei fehlt, bleibt unverändert. So lässt sich auch ein einzelnes Modul hochladen. Fehlt ein Kanal in `channels` seines Moduls, wird er zurückgesetzt. Fehlt ein Rollo, eine Gruppe oder eine Szene im vorhandenen Abschnitt, wird sie gelöscht; ein leerer Abschnitt (`shutters: []`) löscht alle.
 - **Namen:** Es sind dieselben wie beim Umbenennen des Geräts in Home Assistant. Neue Entitäten bekommen eine passende ID, vorhandene behalten ihre.
+- **Bereiche:** `area` ordnet einen Kanal, ein Rollo, eine Gruppe oder eine Szene einem Bereich in Home Assistant zu, gesucht nach Name oder Alias. Gibt es den Bereich noch nicht, wird er angelegt; der Dialog zeigt das vorher. Ohne `area` bleibt die Zuordnung, wie sie ist, `area: null` entfernt sie.
 - **Wiedererkennen:** Einträge werden an ihrem Kanal erkannt, Messwerte, Dimmer und Rollos sonst am Namen. Entitäten, Verlauf und Automatisierungen bleiben dabei erhalten.
 - **Andere Steuerung:** Die Module in der Datei müssen an denselben Positionen stecken. Adresse und Port stehen nur zur Information in der Datei. Nach einer Neuinstallation zuerst die Steuerung hinzufügen, dann die Datei hochladen.
 - **DALI:** Was zu Gruppen und Szenen gehört, wird nur bei eingeschaltetem DALI gesichert und in die Lampen geschrieben. War DALI beim Hochladen aus, die Datei danach noch einmal hochladen. Einschalten muss man DALI im Dialog ausdrücklich.
 - **Alte Dateien** mit `version: 1` werden nicht mehr angenommen. Die Konfiguration dann neu herunterladen.
 
-Nicht enthalten sind Räume, Entitäts-IDs, Namen von DALI-Lampen und Modulen, geänderte Namen einzelner Entitäten, Automatisierungen, Positionen der Rollos sowie die übrigen Einstellungen der DALI-Lampen wie Grenzwerte und Dimmzeit. Bis auf die Lampeneinstellungen sichert das alles ein Backup von Home Assistant.
+Nicht enthalten sind Entitäts-IDs, Namen und Bereiche von DALI-Lampen und Modulen, geänderte Namen einzelner Entitäten, Automatisierungen, Positionen der Rollos sowie die übrigen Einstellungen der DALI-Lampen wie Grenzwerte und Dimmzeit. Bis auf die Lampeneinstellungen sichert das alles ein Backup von Home Assistant.
 
 ## Vorlagen für Automatisierungen
 

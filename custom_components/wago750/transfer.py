@@ -34,7 +34,7 @@ from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import Unauthorized
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import area_registry as ar, device_registry as dr
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
@@ -64,7 +64,13 @@ from .const import (
     SUBENTRY_SHUTTER,
 )
 from .dimmers import CONF_CURVE, CONF_MAXIMUM, CONF_MINIMUM, number_field
-from .entity import channels_of, dali_modules, find_device, register_channel
+from .entity import (
+    channels_of,
+    dali_modules,
+    device_identifiers,
+    find_device,
+    register_channel,
+)
 from .hub import WagoConfigEntry, input_key
 from .readings import (
     CONF_FACTOR,
@@ -93,6 +99,7 @@ VERSION = 2
 MAX_SIZE = 1024 * 1024
 URL = f"/api/{DOMAIN}/config/{{entry_id}}"
 
+CONF_AREA = "area"
 CONF_CHANNELS = "channels"
 CONF_CONNECTION = "connection"
 CONF_DOUBLE_TAP = "double_tap"
@@ -185,6 +192,11 @@ def _name(value: Any) -> str:
     return value.strip()
 
 
+def _area(value: Any) -> str | None:
+    """Check the name of an area, None is for no area."""
+    return None if value is None else _name(value)
+
+
 def _whole(minimum: int, maximum: int) -> probatio.All:
     """Check a whole number."""
     return probatio.All(int, probatio.Range(min=minimum, max=maximum))
@@ -203,6 +215,7 @@ _CHANNEL = probatio.All(
     _expand,
     {
         probatio.Optional(CONF_NAME): _name,
+        probatio.Optional(CONF_AREA): _area,
         probatio.Optional(CONF_TYPE): str,
         # Which of these fit is only known together with the type
         probatio.Optional(CONF_INVERTED): BooleanSelector(),
@@ -218,6 +231,7 @@ _CHANNEL = probatio.All(
 )
 _ITEM = {
     probatio.Required(CONF_NAME): _name,
+    probatio.Optional(CONF_AREA): _area,
     probatio.Required(CONF_MODULE): _whole(1, 255),
     probatio.Required(CONF_NUMBER): _whole(0, 15),
 }
@@ -238,6 +252,7 @@ SCHEMA = probatio.Schema(
         probatio.Optional(CONF_SHUTTERS): [
             {
                 probatio.Required(CONF_NAME): _name,
+                probatio.Optional(CONF_AREA): _area,
                 probatio.Required(CONF_UP): _KEY,
                 probatio.Required(CONF_DOWN): _KEY,
                 probatio.Optional(CONF_UP_TIME): seconds_field(),
@@ -315,22 +330,48 @@ def _plain(value: Any) -> Any:
     return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
-def _names_of(hass: HomeAssistant, entry: WagoConfigEntry) -> dict[str, str]:
-    """Return the names the user gave to the channels.
+def _devices_of(
+    hass: HomeAssistant, entry: WagoConfigEntry
+) -> dict[str, dr.DeviceEntry]:
+    """Return the devices of the channels.
 
-    Readings, dimmers and shutters have their own name instead. The ids start with the
-    position of the module, its type and the number of the channel. So the names are also
-    known without a connection. The ids of lamps look alike but end with "dali".
+    The ids start with the position of the module, its type and the number of the channel.
+    So they are also known without a connection. The ids of lamps look alike but end with
+    "dali". Readings, dimmers and shutters have their own devices instead.
     """
     pattern = re.compile(rf"{re.escape(entry.entry_id)}_(\d+)_[^_]+_(\d+)_(?!dali$).+")
     devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     return {
-        f"{found[1]}:{found[2]}": device.name_by_user
+        f"{found[1]}:{found[2]}": device
         for device in devices
-        if device.name_by_user
         for domain, identifier in device.identifiers
         if domain == DOMAIN and (found := pattern.fullmatch(identifier))
     }
+
+
+def _names_of(hass: HomeAssistant, entry: WagoConfigEntry) -> dict[str, str]:
+    """Return the names the user gave to the channels."""
+    return {
+        key: device.name_by_user
+        for key, device in _devices_of(hass, entry).items()
+        if device.name_by_user
+    }
+
+
+def _area_of(hass: HomeAssistant, device: dr.DeviceEntry | None) -> dict[str, str]:
+    """Return the area of a device as it is written to the file."""
+    if device is None or device.area_id is None:
+        return {}
+    area = ar.async_get(hass).async_get_area(device.area_id)
+    return {CONF_AREA: area.name} if area else {}
+
+
+def _find_area(hass: HomeAssistant, name: str) -> ar.AreaEntry | None:
+    """Return the area with a name or alias."""
+    registry = ar.async_get(hass)
+    if area := registry.async_get_area_by_name(name):
+        return area
+    return next(iter(registry.async_get_areas_by_alias(name)), None)
 
 
 def _number_of(key: str) -> int:
@@ -343,6 +384,8 @@ def _order(key: str) -> tuple[int, int]:
     return _module_of(key), _number_of(key)
 
 
+# Kind and position of an entry, or None and the channel, with the name of the area
+type _Areas = list[tuple[str | None, Any, str | None]]
 type _Subentry = tuple[str, str, Mapping[str, Any]]
 
 
@@ -415,6 +458,20 @@ async def async_export(hass: HomeAssistant, entry: WagoConfigEntry) -> str:
     if with_content := _controls_dali(entry):
         await _wait_for_scenes(entry)
     channels = _describe(entry.options, _names_of(hass, entry), _subentries_of(entry))
+    registry = dr.async_get(hass)
+    areas = {
+        key: _area_of(hass, device) for key, device in _devices_of(hass, entry).items()
+    }
+    for subentry in entry.subentries.values():
+        if subentry.subentry_type in ON_CHANNEL:
+            areas[subentry.data[CONF_CHANNEL]] = _area_of(
+                hass, find_device(registry, entry, subentry)
+            )
+    for key in sorted(areas, key=_order):
+        if areas[key]:
+            values = channels.pop(key, {})
+            name = {CONF_NAME: values.pop(CONF_NAME)} if CONF_NAME in values else {}
+            channels[key] = {**name, **areas[key], **values}
     stored: dict[str, list[_Line]] = {
         SUBENTRY_SHUTTER: [],
         SUBENTRY_GROUP: [],
@@ -437,7 +494,8 @@ async def async_export(hass: HomeAssistant, entry: WagoConfigEntry) -> str:
             if not _missing(dali):
                 key = CONF_LAMPS if kind == SUBENTRY_GROUP else CONF_LEVELS
                 data[key] = _content(item)
-        stored[kind].append(_Line({CONF_NAME: subentry.title, **data}))
+        area = _area_of(hass, find_device(registry, entry, subentry))
+        stored[kind].append(_Line({CONF_NAME: subentry.title, **area, **data}))
     result: dict[str, Any] = {
         CONF_VERSION: VERSION,
         CONF_NAME: entry.title,
@@ -451,7 +509,9 @@ async def async_export(hass: HomeAssistant, entry: WagoConfigEntry) -> str:
                         if values.keys() == {CONF_TYPE}
                         else _Line(values)
                     )
-                    for key, values in channels.items()
+                    for key, values in sorted(
+                        channels.items(), key=lambda item: _order(item[0])
+                    )
                     if _module_of(key) == index
                 },
             }
@@ -492,6 +552,12 @@ class Plan:
     names: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
     # What changes at the channels, for the user
     channels: list[str] = field(default_factory=list)
+    # New areas of channels and of subentries by their id, None is for no area
+    areas: dict[str, str | None] = field(default_factory=dict)
+    subentry_areas: dict[str, str | None] = field(default_factory=dict)
+    # The same for the user: names of devices by their new area
+    moved: dict[str | None, list[str]] = field(default_factory=dict)
+    new_areas: list[str] = field(default_factory=list)
 
 
 def _readable(data: Any, path: list[Any]) -> list[str]:
@@ -535,8 +601,10 @@ async def async_plan(
     """Compare a file with the present configuration. Nothing is changed.
 
     Sections, and modules without a list of channels, stay as they are. If a module has
-    such a list, its other channels are reset.
+    such a list, its other channels are reset. Areas only change if they are given,
+    because they are usually assigned in the user interface.
     """
+    areas: _Areas = []
     modules = data.get(CONF_MODULES, {})
     _check_modules(entry, modules)
     dali = data.get(CONF_DALI, {})
@@ -567,6 +635,7 @@ async def async_plan(
         for item in given:
             values = dict(item)
             title = values.pop(CONF_NAME)
+            has_area, area = CONF_AREA in values, values.pop(CONF_AREA, None)
             where = f"{section}: {title}"
             content = None
             if kind in STORED_IN_LAMPS:
@@ -577,6 +646,8 @@ async def async_plan(
                     raise TransferError("file_used_twice", where, position)
                 used.add(position)
             wanted.append((title, values))
+            if has_area:
+                areas.append((kind, _position(kind, values), area))
             if write and content is not None:
                 _plan_content(entry, plan, kind, where, title, values, content)
         _compare(entry, plan, kind, wanted)
@@ -589,11 +660,54 @@ async def async_plan(
             for index, module in modules.items()
             if CONF_CHANNELS in module
         },
+        areas,
     )
+    _plan_areas(hass, entry, plan, areas)
     plan.changed_options = [
         key for key, value in plan.options.items() if entry.options.get(key) != value
     ]
     return plan
+
+
+def _plan_areas(
+    hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan, areas: _Areas
+) -> None:
+    """Find out which devices get another area, and which areas are new."""
+    registry = dr.async_get(hass)
+    devices = _devices_of(hass, entry)
+    names = _names_of(hass, entry) | {key: new for key, (_, new) in plan.names.items()}
+    changed = {s.subentry_id: (title, data) for s, title, data in plan.change}
+    subentries = {}
+    for subentry in (*entry.subentries.values(), *plan.add):
+        if subentry not in plan.remove:
+            title, data = changed.get(
+                subentry.subentry_id, (subentry.title, subentry.data)
+            )
+            kind = subentry.subentry_type
+            subentries[kind, _position(kind, data)] = subentry, title
+    for kind, position, name in areas:
+        if kind is None:
+            device, title = devices.get(position), names.get(position) or position
+        else:
+            subentry, title = subentries[kind, position]
+            device = find_device(registry, entry, subentry)
+        old = device.area_id if device else None
+        area = _find_area(hass, name) if name is not None else None
+        if old == (area.id if area else None) and (name is None or area):
+            continue
+        if area:
+            name = area.name
+        elif name is not None:
+            # The same name in another spelling is the same area
+            same = (n for n in plan.new_areas if n.casefold() == name.casefold())
+            if (known := next(same, None)) is None:
+                plan.new_areas.append(name)
+            name = known or name
+        if kind is None:
+            plan.areas[position] = name
+        else:
+            plan.subentry_areas[subentry.subentry_id] = name
+        plan.moved.setdefault(name, []).append(title)
 
 
 def _plan_learning(plan: Plan, given: dict[str, Any]) -> None:
@@ -625,6 +739,7 @@ def _plan_channels(
     entry: WagoConfigEntry,
     plan: Plan,
     modules: dict[int, dict[int, dict[str, Any]]],
+    areas: _Areas,
 ) -> None:
     """Find out what changes at the channels of the given modules."""
     old_names = _names_of(hass, entry)
@@ -667,7 +782,10 @@ def _plan_channels(
             values = dict(given)
             name = values.pop(CONF_NAME, None)
             channel_type = values.pop(CONF_TYPE, PLAIN_TYPES[kind][0])
-            _check_fields(key, kind, channel_type, name, values)
+            has_area, area = CONF_AREA in values, values.pop(CONF_AREA, None)
+            _check_fields(key, kind, channel_type, name or area, values)
+            if has_area and channel_type in (BUTTON, *PLAIN_TYPES[kind]):
+                areas.append((None, key, area))
             if values.get(CONF_INVERTED):
                 chosen[CONF_INVERTED].add(key)
             if channel_type == BUTTON:
@@ -675,7 +793,8 @@ def _plan_channels(
                 if not values.get(CONF_DOUBLE_TAP, True):
                     chosen[CONF_IMMEDIATE].add(key)
             elif channel_type not in PLAIN_TYPES[kind]:
-                assert name is not None
+                if name is None:
+                    raise TransferError("file_missing", key, CONF_NAME)
                 subentry_type = SUBENTRY_READING
                 data = {CONF_CHANNEL: key, **values}
                 if channel_type == DIMMER:
@@ -684,6 +803,8 @@ def _plan_channels(
                     data[CONF_QUANTITY] = channel_type
                 CHECKS[subentry_type](entry, key, data)
                 wanted[subentry_type].append((name, data))
+                if has_area:
+                    areas.append((subentry_type, key, area))
                 name = None  # it belongs to the reading or dimmer
             elif channel_type != PLAIN_TYPES[kind][0]:
                 types[key] = channel_type
@@ -734,9 +855,12 @@ def _plan_channels(
 
 
 def _check_fields(
-    where: str, kind: str, channel_type: str, name: str | None, values: dict[str, Any]
+    where: str, kind: str, channel_type: str, label: str | None, values: dict[str, Any]
 ) -> None:
-    """Check that the type fits to the channel and everything else to the type."""
+    """Check that the type fits to the channel and everything else to the type.
+
+    The label is the name or area, which need a device.
+    """
     if channel_type not in (allowed := TYPES[kind]):
         raise TransferError(
             "file_invalid", where, f"{channel_type} ({', '.join(allowed)})"
@@ -757,11 +881,9 @@ def _check_fields(
         )
     needed = DIMMER_FIELDS if channel_type == DIMMER else ()
     missing = [key for key in needed if key not in values]
-    if name is None and channel_type not in (BUTTON, *PLAIN_TYPES[kind]):
-        missing.insert(0, CONF_NAME)
     if missing:
         raise TransferError("file_missing", where, ", ".join(missing))
-    if name is not None and channel_type == UNUSED:
+    if label is not None and channel_type == UNUSED:
         raise TransferError("file_name", where)
 
 
@@ -987,7 +1109,7 @@ async def async_write_lamps(plan: Plan) -> None:
 @callback
 def async_apply(hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan) -> None:
     """Change the entry without any interruption, so that it reloads only once."""
-    _apply_names(hass, entry, plan)
+    _apply_channels(hass, entry, plan)
     entries = hass.config_entries
     for subentry in plan.remove:
         entries.async_remove_subentry(entry, subentry.subentry_id)
@@ -995,15 +1117,34 @@ def async_apply(hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan) -> None
         entries.async_update_subentry(entry, subentry, title=title, data=data)
     for subentry in plan.add:
         entries.async_add_subentry(entry, subentry)
+    registry = dr.async_get(hass)
+    for key, name in plan.subentry_areas.items():
+        device = registry.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            config_subentry_id=key,
+            identifiers=device_identifiers(entry, entry.subentries[key]),
+            name=entry.subentries[key].title,
+        )
+        registry.async_update_device(device.id, area_id=_area_id(hass, name))
     entries.async_update_entry(entry, title=plan.title, options=plan.options)
 
 
 @callback
-def _apply_names(hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan) -> None:
-    """Rename the channels before the reload, so that new entities get matching ids."""
+def _area_id(hass: HomeAssistant, name: str | None) -> str | None:
+    """Return the id of an area, which is created if there is none."""
+    if name is None:
+        return None
+    area = _find_area(hass, name) or ar.async_get(hass).async_create(name)
+    return area.id
+
+
+@callback
+def _apply_channels(hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan) -> None:
+    """Change names and areas before the reload, so that new entities get matching ids."""
     registry = dr.async_get(hass)
     for module, channel in channels_of(entry.runtime_data, Channel):
-        if kind_of(channel) is None or input_key(module, channel) not in plan.names:
+        key = input_key(module, channel)
+        if kind_of(channel) is None or not (key in plan.names or key in plan.areas):
             continue
         if find_device(registry, entry, channel) is None:
             # It was not used or, for example, a reading until now
@@ -1012,8 +1153,12 @@ def _apply_names(hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan) -> Non
             register_channel(registry, entry, module_device, module, channel)
         device = find_device(registry, entry, channel)
         assert device is not None
-        _, name = plan.names[input_key(module, channel)]
-        registry.async_update_device(device.id, name_by_user=name)
+        if key in plan.names:
+            registry.async_update_device(device.id, name_by_user=plan.names[key][1])
+        if key in plan.areas:
+            registry.async_update_device(
+                device.id, area_id=_area_id(hass, plan.areas[key])
+            )
 
 
 class ConfigView(HomeAssistantView):
