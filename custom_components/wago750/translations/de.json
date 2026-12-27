@@ -71,18 +71,18 @@
       },
       "download": {
         "title": "Konfiguration herunterladen",
-        "description": "{link}YAML-Datei herunterladen{link_end}\n\nSie enthält die Optionen, Namen der Kanäle, Messwerte, Dimmer, Rollos, Gruppen und Szenen. Der Inhalt von Gruppen und Szenen ist nur bei eingeschaltetem DALI dabei. Der Link gilt 30 Minuten."
+        "description": "{link}YAML-Datei herunterladen{link_end}\n\nSie enthält die Kanäle mit Namen und Typ, Messwerte, Dimmer, Rollos, Gruppen, Szenen und Einstellungen. Der Inhalt von Gruppen und Szenen ist nur bei eingeschaltetem DALI dabei. Der Link gilt 30 Minuten."
       },
       "upload": {
         "title": "Konfiguration hochladen",
-        "description": "Vor dem Übernehmen wird gezeigt, was sich ändert. Abschnitte, die in der Datei fehlen, bleiben unverändert. Einträge, die in einem vorhandenen Abschnitt fehlen, werden gelöscht. Die Adresse der Steuerung wird nicht übernommen.",
+        "description": "Vor dem Übernehmen wird gezeigt, was sich ändert. Abschnitte und Module, die in der Datei fehlen, bleiben unverändert. Fehlt ein Kanal in der Liste seines Moduls, wird er zurückgesetzt. Rollos, Gruppen und Szenen, die in ihrem Abschnitt fehlen, werden gelöscht. Die Adresse der Steuerung wird nicht übernommen.",
         "data": {
           "file": "YAML-Datei"
         }
       },
       "confirm": {
         "title": "Änderungen übernehmen",
-        "description": "**Neu:** {added}\n\n**Geändert:** {changed}\n\n**Gelöscht:** {removed}\n\n**Geänderte Optionen:** {options}\n\n**Namen von Kanälen:** {names}\n\n**In die Lampen geschrieben:** {written}\n\nGelöschte Gruppen und Szenen verschwinden auch aus den Lampen. War DALI bisher aus, wird nichts in die Lampen geschrieben; dann die Datei danach noch einmal hochladen. Die Steuerung verbindet sich neu, und fahrende Rollos halten an.",
+        "description": "**Neu:** {added}\n\n**Geändert:** {changed}\n\n**Gelöscht:** {removed}\n\n**Geänderte Optionen:** {options}\n\n**Geänderte Kanäle:** {channels}\n\n**In die Lampen geschrieben:** {written}\n\nGelöschte Gruppen und Szenen verschwinden auch aus den Lampen. War DALI bisher aus, wird nichts in die Lampen geschrieben; dann die Datei danach noch einmal hochladen. Die Steuerung verbindet sich neu, und fahrende Rollos halten an.",
         "data": {
           "dali": "DALI einschalten"
         },
@@ -100,13 +100,15 @@
       "not_stored": "In den Lampen wurde nicht alles gespeichert: {error}",
       "file_not_yaml": "Die Datei ist kein gültiges YAML: {detail}",
       "file_other": "Das ist keine Konfiguration dieser Integration",
-      "file_version": "Version {detail} der Datei wird nicht unterstützt",
+      "file_version": "Version {detail} der Datei wird nicht unterstützt. Bitte die Konfiguration neu herunterladen und dort ändern.",
       "file_invalid": "Ungültige Angabe bei „{where}“: {detail}",
       "file_modules": "Die Datei passt nicht zu dieser Steuerung. Modul {where} (Datei / Steuerung): {detail}",
       "file_channel": "{where}: {detail} gibt es nicht oder ist dafür nicht geeignet",
       "file_used_twice": "{where}: {detail} ist doppelt vergeben",
       "file_combination": "{where}: Diese Angaben passen nicht zusammen: {detail}",
-      "file_name": "{where}: {detail} ist nicht benutzt oder hat schon einen Namen als Messwert, Dimmer oder Rollo",
+      "file_name": "{where}: Ein nicht benutzter Kanal kann keinen Namen haben",
+      "file_relay": "{where} gehört zu einem Rollo und darf nicht zugleich beim Modul stehen",
+      "file_missing": "{where}: Es fehlt: {detail}",
       "file_lamp": "{where}: Lampe {detail} ist nicht bekannt"
     },
     "abort": {

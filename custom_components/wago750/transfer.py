@@ -1,11 +1,14 @@
 """The configuration of a coupler as a YAML file.
 
-Inputs, outputs, groups and scenes are recognized by their position. An import therefore
-changes what is there already, and its entities keep their ids.
+Everything about a channel is at its module. Only shutters, which need two channels, and
+groups and scenes, which are stored in the lamps, have their own sections.
+
+Channels, groups and scenes are recognized by their position. An import therefore changes
+what is there already, and its entities keep their ids.
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from http import HTTPStatus
 import re
@@ -21,7 +24,6 @@ from wg750xxx.core import (
     Counter,
     DaliError,
     DaliModule,
-    DigitalInput,
     DigitalOutput,
 )
 from wg750xxx.core.dali import Group, Scene
@@ -41,7 +43,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util, slugify
 
-from .channel_types import KINDS, PLAIN_TYPES, UNUSED, kind_of, platform_of
+from .channel_types import BUTTON, DIMMER, PLAIN_TYPES, TYPES, UNUSED, kind_of
 from .const import (
     CONF_AUTO_LEARN,
     CONF_BUTTONS,
@@ -87,26 +89,35 @@ from .shutters import (
 )
 from .stored import CONF_LAMPS, CONF_MODULE, CONF_NUMBER, SCENES_TIMEOUT, find_item
 
-VERSION = 1
+VERSION = 2
 MAX_SIZE = 1024 * 1024
 URL = f"/api/{DOMAIN}/config/{{entry_id}}"
 
+CONF_CHANNELS = "channels"
 CONF_CONNECTION = "connection"
+CONF_DOUBLE_TAP = "double_tap"
+CONF_ENABLED = "enabled"
+CONF_GROUPS = "groups"
+CONF_LEARNING = "learning"
 CONF_LEVELS = "levels"
-CONF_NAMES = "names"
-CONF_OPTIONS = "options"
+CONF_SCENES = "scenes"
+CONF_SHUTTERS = "shutters"
 CONF_SIZE = "size"
 CONF_TYPE = "type"
 CONF_VERSION = "version"
 
-# Sections of the file
-SECTIONS = {
-    "readings": SUBENTRY_READING,
-    "dimmers": SUBENTRY_DIMMER,
-    "shutters": SUBENTRY_SHUTTER,
-    "groups": SUBENTRY_GROUP,
-    "scenes": SUBENTRY_SCENE,
+# Options that belong to a channel
+CHANNEL_OPTIONS = (CONF_BUTTONS, CONF_IMMEDIATE, CONF_INVERTED, CONF_TYPES)
+# Name in the file, option and its value without any choice
+LEARNING: dict[str, tuple[str, Any]] = {
+    CONF_ENABLED: (CONF_AUTO_LEARN, False),
+    CONF_PERSONS: (CONF_PERSONS, []),
+    "from": (CONF_FROM, "10:00:00"),
+    "to": (CONF_TO, "15:00:00"),
 }
+READING_FIELDS = (CONF_SIGNAL, CONF_FACTOR, CONF_LOW, CONF_HIGH)
+DIMMER_FIELDS = (CONF_MINIMUM, CONF_MAXIMUM, CONF_CURVE)
+ON_CHANNEL = (SUBENTRY_READING, SUBENTRY_DIMMER)
 STORED_IN_LAMPS = (SUBENTRY_GROUP, SUBENTRY_SCENE)
 
 
@@ -129,6 +140,18 @@ class _Dumper(yaml.SafeDumper):
     def ignore_aliases(self, data: Any) -> bool:
         """Never use references."""
         return True
+
+
+class _Line(dict[str, Any]):
+    """Something that is written in a single line."""
+
+
+_Dumper.add_representer(
+    _Line,
+    lambda dumper, data: dumper.represent_mapping(
+        "tag:yaml.org,2002:map", data.items(), flow_style=True
+    ),
+)
 
 
 class _Loader(yaml.SafeLoader):
@@ -169,6 +192,30 @@ def _whole(minimum: int, maximum: int) -> probatio.All:
 
 _KEY = probatio.All(str, probatio.Match(r"^\d+:\d+$"))
 _LAMP = _whole(0, 63)
+
+
+def _expand(value: Any) -> Any:
+    """Allow a type instead of all fields."""
+    return {CONF_TYPE: value} if isinstance(value, str) else value
+
+
+_CHANNEL = probatio.All(
+    _expand,
+    {
+        probatio.Optional(CONF_NAME): _name,
+        probatio.Optional(CONF_TYPE): str,
+        # Which of these fit is only known together with the type
+        probatio.Optional(CONF_INVERTED): BooleanSelector(),
+        probatio.Optional(CONF_DOUBLE_TAP): BooleanSelector(),
+        probatio.Optional(CONF_SIGNAL): probatio.In([SIGNAL_STEP, *RAW_RANGES]),
+        probatio.Optional(CONF_FACTOR): any_number_field(),
+        probatio.Optional(CONF_LOW): any_number_field(),
+        probatio.Optional(CONF_HIGH): any_number_field(),
+        probatio.Optional(CONF_MINIMUM): number_field(0, FULL_SCALE, 1),
+        probatio.Optional(CONF_MAXIMUM): number_field(1, FULL_SCALE, 1),
+        probatio.Optional(CONF_CURVE): number_field(1, 1000, 0.1),
+    },
+)
 _ITEM = {
     probatio.Required(CONF_NAME): _name,
     probatio.Required(CONF_MODULE): _whole(1, 255),
@@ -185,43 +232,10 @@ SCHEMA = probatio.Schema(
             _whole(1, 255): {
                 probatio.Required(CONF_TYPE): probatio.Coerce(str),
                 probatio.Required(CONF_SIZE): int,
+                probatio.Optional(CONF_CHANNELS): {_whole(0, 255): _CHANNEL},
             }
         },
-        probatio.Optional(CONF_OPTIONS): {
-            probatio.Optional(CONF_BUTTONS): [_KEY],
-            probatio.Optional(CONF_IMMEDIATE): [_KEY],
-            probatio.Optional(CONF_INVERTED): [_KEY],
-            probatio.Optional(CONF_TYPES): {_KEY: str},
-            probatio.Optional(CONF_DALI): BooleanSelector(),
-            probatio.Optional(CONF_AUTO_LEARN): BooleanSelector(),
-            probatio.Optional(CONF_PERSONS): EntitySelector(
-                EntitySelectorConfig(domain="person", multiple=True)
-            ),
-            probatio.Optional(CONF_FROM): TimeSelector(),
-            probatio.Optional(CONF_TO): TimeSelector(),
-        },
-        probatio.Optional(CONF_NAMES): {_KEY: _name},
-        probatio.Optional("readings"): [
-            {
-                probatio.Required(CONF_NAME): _name,
-                probatio.Required(CONF_CHANNEL): _KEY,
-                probatio.Required(CONF_QUANTITY): probatio.In(list(QUANTITIES)),
-                probatio.Optional(CONF_SIGNAL): probatio.In([SIGNAL_STEP, *RAW_RANGES]),
-                probatio.Optional(CONF_FACTOR): any_number_field(),
-                probatio.Optional(CONF_LOW): any_number_field(),
-                probatio.Optional(CONF_HIGH): any_number_field(),
-            }
-        ],
-        probatio.Optional("dimmers"): [
-            {
-                probatio.Required(CONF_NAME): _name,
-                probatio.Required(CONF_CHANNEL): _KEY,
-                probatio.Required(CONF_MINIMUM): number_field(0, FULL_SCALE, 1),
-                probatio.Required(CONF_MAXIMUM): number_field(1, FULL_SCALE, 1),
-                probatio.Required(CONF_CURVE): number_field(1, 1000, 0.1),
-            }
-        ],
-        probatio.Optional("shutters"): [
+        probatio.Optional(CONF_SHUTTERS): [
             {
                 probatio.Required(CONF_NAME): _name,
                 probatio.Required(CONF_UP): _KEY,
@@ -236,12 +250,23 @@ SCHEMA = probatio.Schema(
                 ),
             }
         ],
-        probatio.Optional("groups"): [
-            {**_ITEM, probatio.Optional(CONF_LAMPS): [_LAMP]}
-        ],
-        probatio.Optional("scenes"): [
-            {**_ITEM, probatio.Optional(CONF_LEVELS): {_LAMP: _whole(0, 254)}}
-        ],
+        probatio.Optional(CONF_LEARNING): {
+            probatio.Optional(CONF_ENABLED): BooleanSelector(),
+            probatio.Optional(CONF_PERSONS): EntitySelector(
+                EntitySelectorConfig(domain="person", multiple=True)
+            ),
+            probatio.Optional("from"): TimeSelector(),
+            probatio.Optional("to"): TimeSelector(),
+        },
+        probatio.Optional(CONF_DALI): {
+            probatio.Optional(CONF_ENABLED): BooleanSelector(),
+            probatio.Optional(CONF_GROUPS): [
+                {**_ITEM, probatio.Optional(CONF_LAMPS): [_LAMP]}
+            ],
+            probatio.Optional(CONF_SCENES): [
+                {**_ITEM, probatio.Optional(CONF_LEVELS): {_LAMP: _whole(0, 254)}}
+            ],
+        },
     }
 )
 
@@ -293,60 +318,157 @@ def _plain(value: Any) -> Any:
 def _names_of(hass: HomeAssistant, entry: WagoConfigEntry) -> dict[str, str]:
     """Return the names the user gave to the channels.
 
-    Readings, dimmers and shutters have their own name instead.
+    Readings, dimmers and shutters have their own name instead. The ids start with the
+    position of the module, its type and the number of the channel. So the names are also
+    known without a connection. The ids of lamps look alike but end with "dali".
     """
-    registry = dr.async_get(hass)
+    pattern = re.compile(rf"{re.escape(entry.entry_id)}_(\d+)_[^_]+_(\d+)_(?!dali$).+")
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     return {
-        input_key(module, channel): device.name_by_user
-        for module, channel in channels_of(entry.runtime_data, Channel)
-        if kind_of(channel)
-        and platform_of(entry, module, channel)
-        and (device := find_device(registry, entry, channel))
-        and device.name_by_user
+        f"{found[1]}:{found[2]}": device.name_by_user
+        for device in devices
+        if device.name_by_user
+        for domain, identifier in device.identifiers
+        if domain == DOMAIN and (found := pattern.fullmatch(identifier))
     }
 
 
-async def async_export(hass: HomeAssistant, entry: WagoConfigEntry) -> str:
-    """Return the configuration.
+def _number_of(key: str) -> int:
+    """Return the number of a channel within its module."""
+    return int(key.split(":")[1])
 
-    The names need a connection, the content of groups and scenes also needs DALI.
+
+def _order(key: str) -> tuple[int, int]:
+    """Sort channels by their position."""
+    return _module_of(key), _number_of(key)
+
+
+type _Subentry = tuple[str, str, Mapping[str, Any]]
+
+
+def _relays(subentries: Iterable[_Subentry]) -> set[str]:
+    """Return the channels of all shutters."""
+    return {
+        data[key]
+        for kind, _, data in subentries
+        if kind == SUBENTRY_SHUTTER
+        for key in (CONF_UP, CONF_DOWN)
+    }
+
+
+def _describe(
+    options: Mapping[str, Any], names: dict[str, str], subentries: list[_Subentry]
+) -> dict[str, dict[str, Any]]:
+    """Return everything about the channels as it is written to the file.
+
+    Channels without any setting are left out, and so are those of shutters.
+    """
+    types = options.get(CONF_TYPES, {})
+    buttons, immediate, inverted = (
+        options.get(name, []) for name in (CONF_BUTTONS, CONF_IMMEDIATE, CONF_INVERTED)
+    )
+    own = {
+        data[CONF_CHANNEL]: (title, data)
+        for kind, title, data in subentries
+        if kind in ON_CHANNEL
+    }
+    relays = _relays(subentries)
+    result: dict[str, dict[str, Any]] = {}
+    for key in sorted({*types, *buttons, *inverted, *names, *own} - relays, key=_order):
+        values: dict[str, Any] = {}
+        if key in own:
+            title, data = own[key]
+            values |= {
+                CONF_NAME: title,
+                CONF_TYPE: data.get(CONF_QUANTITY, DIMMER),
+                **{
+                    name: _plain(data[name])
+                    for name in (*READING_FIELDS, *DIMMER_FIELDS)
+                    if name in data
+                },
+            }
+        else:
+            if key in names:
+                values[CONF_NAME] = names[key]
+            if key in buttons:
+                values[CONF_TYPE] = BUTTON
+            elif key in types:
+                values[CONF_TYPE] = types[key]
+            if key in inverted:
+                values[CONF_INVERTED] = True
+            if key in immediate:
+                values[CONF_DOUBLE_TAP] = False
+        result[key] = values
+    return result
+
+
+def _subentries_of(entry: WagoConfigEntry) -> list[_Subentry]:
+    """Return the kinds, names and settings of the present entries."""
+    return [(s.subentry_type, s.title, s.data) for s in entry.subentries.values()]
+
+
+async def async_export(hass: HomeAssistant, entry: WagoConfigEntry) -> str:
+    """Return the configuration. The content of groups and scenes needs DALI.
 
     Raises a TimeoutError while the scenes are still being read.
     """
     if with_content := _controls_dali(entry):
         await _wait_for_scenes(entry)
+    channels = _describe(entry.options, _names_of(hass, entry), _subentries_of(entry))
+    stored: dict[str, list[_Line]] = {
+        SUBENTRY_SHUTTER: [],
+        SUBENTRY_GROUP: [],
+        SUBENTRY_SCENE: [],
+    }
+    for subentry in entry.subentries.values():
+        kind = subentry.subentry_type
+        if kind not in stored:
+            continue
+        data = {key: _plain(value) for key, value in subentry.data.items()}
+        if kind == SUBENTRY_SHUTTER:
+            del data[CONF_MODULE]  # part of the channel
+        elif with_content and (item := find_item(entry.runtime_data, subentry)):
+            dali = next(
+                dali
+                for module, dali in dali_modules(entry.runtime_data)
+                if module.index == data[CONF_MODULE]
+            )
+            # Something incomplete would remove lamps when it is imported
+            if not _missing(dali):
+                key = CONF_LAMPS if kind == SUBENTRY_GROUP else CONF_LEVELS
+                data[key] = _content(item)
+        stored[kind].append(_Line({CONF_NAME: subentry.title, **data}))
     result: dict[str, Any] = {
         CONF_VERSION: VERSION,
         CONF_NAME: entry.title,
         CONF_CONNECTION: {key: entry.data[key] for key in (CONF_HOST, CONF_PORT)},
         CONF_MODULES: {
-            index: dict(module)
+            index: {
+                **module,
+                CONF_CHANNELS: {
+                    _number_of(key): (
+                        values[CONF_TYPE]
+                        if values.keys() == {CONF_TYPE}
+                        else _Line(values)
+                    )
+                    for key, values in channels.items()
+                    if _module_of(key) == index
+                },
+            }
             for index, module in enumerate(entry.data[CONF_MODULES])
             if index
         },
-        CONF_OPTIONS: dict(entry.options),
+        CONF_SHUTTERS: stored[SUBENTRY_SHUTTER],
+        CONF_LEARNING: {
+            key: entry.options.get(option, default)
+            for key, (option, default) in LEARNING.items()
+        },
+        CONF_DALI: {
+            CONF_ENABLED: entry.options.get(CONF_DALI, False),
+            CONF_GROUPS: stored[SUBENTRY_GROUP],
+            CONF_SCENES: stored[SUBENTRY_SCENE],
+        },
     }
-    if entry.state is ConfigEntryState.LOADED:
-        result[CONF_NAMES] = _names_of(hass, entry)
-    for section, kind in SECTIONS.items():
-        result[section] = items = []
-        for subentry in entry.subentries.values():
-            if subentry.subentry_type != kind:
-                continue
-            data = {key: _plain(value) for key, value in subentry.data.items()}
-            if kind not in STORED_IN_LAMPS:
-                del data[CONF_MODULE]  # part of the channel
-            elif with_content and (item := find_item(entry.runtime_data, subentry)):
-                dali = next(
-                    dali
-                    for module, dali in dali_modules(entry.runtime_data)
-                    if module.index == data[CONF_MODULE]
-                )
-                # Something incomplete would remove lamps when it is imported
-                if not _missing(dali):
-                    key = CONF_LAMPS if kind == SUBENTRY_GROUP else CONF_LEVELS
-                    data[key] = _content(item)
-            items.append({CONF_NAME: subentry.title, **data})
     return yaml.dump(
         result, Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000
     )
@@ -368,6 +490,21 @@ class Plan:
     write: list[tuple[str, Group | Scene, Any]] = field(default_factory=list)
     # Old and new names of channels, None is the name given by the integration
     names: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
+    # What changes at the channels, for the user
+    channels: list[str] = field(default_factory=list)
+
+
+def _readable(data: Any, path: list[Any]) -> list[str]:
+    """Return a place in the file. People count the entries of a list from 1."""
+    result = []
+    for part in path:
+        is_list = isinstance(data, list)
+        result.append(str(part + 1) if is_list else str(part))
+        try:
+            data = data[part]
+        except KeyError, IndexError, TypeError:
+            data = None
+    return result
 
 
 def parse(content: bytes) -> dict[str, Any]:
@@ -387,8 +524,7 @@ def parse(content: bytes) -> dict[str, Any]:
         result: dict[str, Any] = SCHEMA(data)
     except probatio.Invalid as e:
         error = e.errors[0] if isinstance(e, probatio.MultipleInvalid) else e
-        # People count from 1
-        path = [str(p + 1) if isinstance(p, int) else str(p) for p in error.path]
+        path = _readable(data, error.path)
         raise TransferError("file_invalid", " → ".join(path), error.msg) from e
     return result
 
@@ -398,29 +534,38 @@ async def async_plan(
 ) -> Plan:
     """Compare a file with the present configuration. Nothing is changed.
 
-    Sections and options that are missing in the file stay as they are.
+    Sections, and modules without a list of channels, stay as they are. If a module has
+    such a list, its other channels are reset.
     """
-    _check_modules(entry, data.get(CONF_MODULES, {}))
-    options = {**entry.options, **data.get(CONF_OPTIONS, {})}
-    _check_options(entry, options)
+    modules = data.get(CONF_MODULES, {})
+    _check_modules(entry, modules)
+    dali = data.get(CONF_DALI, {})
     plan = Plan(
         title=data.get(CONF_NAME, entry.title),
-        options=options,
-        changed_options=[
-            key for key, value in options.items() if entry.options.get(key) != value
-        ],
+        options=dict(entry.options),
+        changed_options=[],
     )
+    if dali.get(CONF_ENABLED, plan.options.get(CONF_DALI, False)) != plan.options.get(
+        CONF_DALI, False
+    ):
+        plan.options[CONF_DALI] = dali[CONF_ENABLED]
+    _plan_learning(plan, data.get(CONF_LEARNING, {}))
+
     # The lamps are only known, and may only be changed, if DALI is and stays switched on
-    write = _controls_dali(entry) and options.get(CONF_DALI, False)
-    if write and any(data.get(section) for section in ("groups", "scenes")):
+    write = _controls_dali(entry) and plan.options.get(CONF_DALI, False)
+    if write and (dali.get(CONF_GROUPS) or dali.get(CONF_SCENES)):
         await _wait_for_scenes(entry)
-    for section, kind in SECTIONS.items():
-        if section not in data:
+    for section, kind, given in (
+        (CONF_SHUTTERS, SUBENTRY_SHUTTER, data.get(CONF_SHUTTERS)),
+        (CONF_GROUPS, SUBENTRY_GROUP, dali.get(CONF_GROUPS)),
+        (CONF_SCENES, SUBENTRY_SCENE, dali.get(CONF_SCENES)),
+    ):
+        if given is None:
             continue
         wanted = []
         used: set[str] = set()
-        for given in data[section]:
-            values = dict(given)
+        for item in given:
+            values = dict(item)
             title = values.pop(CONF_NAME)
             where = f"{section}: {title}"
             content = None
@@ -435,42 +580,206 @@ async def async_plan(
             if write and content is not None:
                 _plan_content(entry, plan, kind, where, title, values, content)
         _compare(entry, plan, kind, wanted)
-    if CONF_NAMES in data:
-        _plan_names(hass, entry, plan, data[CONF_NAMES])
+    _plan_channels(
+        hass,
+        entry,
+        plan,
+        {
+            index: module[CONF_CHANNELS]
+            for index, module in modules.items()
+            if CONF_CHANNELS in module
+        },
+    )
+    plan.changed_options = [
+        key for key, value in plan.options.items() if entry.options.get(key) != value
+    ]
     return plan
 
 
-def _plan_names(
-    hass: HomeAssistant, entry: WagoConfigEntry, plan: Plan, names: dict[str, str]
-) -> None:
-    """Find out which channels get another name.
+def _plan_learning(plan: Plan, given: dict[str, Any]) -> None:
+    """Take over the settings for learning."""
+    for key, value in given.items():
+        option, default = LEARNING[key]
+        if plan.options.get(option, default) != value:
+            plan.options[option] = value
+    if given and plan.options.get(CONF_AUTO_LEARN):
+        for option, default in LEARNING.values():
+            plan.options.setdefault(option, default)
+    if problem := check_options(plan.options):
+        raise TransferError(problem[1])
 
-    Only channels that have their own device after the import can have one.
-    """
-    subentries = {key: s.data for key, s in entry.subentries.items()}
-    for subentry in plan.remove:
-        del subentries[subentry.subentry_id]
-    for subentry, _, data in plan.change:
-        subentries[subentry.subentry_id] = data
-    without_device = {
-        data[key]
-        for data in (*subentries.values(), *(s.data for s in plan.add))
-        for key in (CONF_CHANNEL, CONF_UP, CONF_DOWN)
-        if key in data
+
+def _planned(entry: WagoConfigEntry, plan: Plan) -> list[_Subentry]:
+    """Return the entries as they are after the import."""
+    changed = {s.subentry_id: (title, data) for s, title, data in plan.change}
+    removed = {s.subentry_id for s in plan.remove}
+    return [
+        (s.subentry_type, *changed.get(key, (s.title, s.data)))
+        for key, s in entry.subentries.items()
+        if key not in removed
+    ] + [(s.subentry_type, s.title, s.data) for s in plan.add]
+
+
+def _plan_channels(
+    hass: HomeAssistant,
+    entry: WagoConfigEntry,
+    plan: Plan,
+    modules: dict[int, dict[int, dict[str, Any]]],
+) -> None:
+    """Find out what changes at the channels of the given modules."""
+    old_names = _names_of(hass, entry)
+    before = _describe(entry.options, old_names, _subentries_of(entry))
+    kinds = {
+        input_key(module, channel): kind
+        for module, channel in channels_of(entry.runtime_data, Channel)
+        if (kind := kind_of(channel))
     }
-    without_device |= {
-        key
-        for key, channel_type in plan.options.get(CONF_TYPES, {}).items()
-        if channel_type == UNUSED and key not in plan.options.get(CONF_BUTTONS, [])
+    relays = _relays(_planned(entry, plan))
+
+    def is_kept(key: str) -> bool:
+        return _module_of(key) not in modules
+
+    wanted: dict[str, list[tuple[str, dict[str, Any]]]] = {
+        kind: [
+            (s.title, dict(s.data))
+            for s in entry.subentries.values()
+            if s.subentry_type == kind and is_kept(s.data[CONF_CHANNEL])
+        ]
+        for kind in ON_CHANNEL
     }
-    for key in names:
-        _find(entry, CONF_NAMES, key, *KINDS.values())
-        if key in without_device:
-            raise TransferError("file_name", CONF_NAMES, key)
-    old = _names_of(hass, entry)
-    for key in {**old, **names}:
-        if key not in without_device and old.get(key) != names.get(key):
-            plan.names[key] = (old.get(key), names.get(key))
+    chosen: dict[str, set[str]] = {
+        name: {key for key in entry.options.get(name, []) if is_kept(key)}
+        for name in (CONF_BUTTONS, CONF_IMMEDIATE, CONF_INVERTED)
+    }
+    old_types = entry.options.get(CONF_TYPES, {})
+    # The type of a relay is hidden while a shutter uses it
+    types = {k: v for k, v in old_types.items() if is_kept(k) or k in relays}
+    names = {key: name for key, name in old_names.items() if is_kept(key)}
+
+    for index, channels in modules.items():
+        for number, given in channels.items():
+            key = f"{index}:{number}"
+            if key not in kinds:
+                raise TransferError("file_channel", CONF_MODULES, key)
+            if key in relays:
+                raise TransferError("file_relay", key)
+            kind = kinds[key]
+            values = dict(given)
+            name = values.pop(CONF_NAME, None)
+            channel_type = values.pop(CONF_TYPE, PLAIN_TYPES[kind][0])
+            _check_fields(key, kind, channel_type, name, values)
+            if values.get(CONF_INVERTED):
+                chosen[CONF_INVERTED].add(key)
+            if channel_type == BUTTON:
+                chosen[CONF_BUTTONS].add(key)
+                if not values.get(CONF_DOUBLE_TAP, True):
+                    chosen[CONF_IMMEDIATE].add(key)
+            elif channel_type not in PLAIN_TYPES[kind]:
+                assert name is not None
+                subentry_type = SUBENTRY_READING
+                data = {CONF_CHANNEL: key, **values}
+                if channel_type == DIMMER:
+                    subentry_type = SUBENTRY_DIMMER
+                else:
+                    data[CONF_QUANTITY] = channel_type
+                CHECKS[subentry_type](entry, key, data)
+                wanted[subentry_type].append((name, data))
+                name = None  # it belongs to the reading or dimmer
+            elif channel_type != PLAIN_TYPES[kind][0]:
+                types[key] = channel_type
+            if name is not None:
+                names[key] = name
+            # Without effect at present, so it is no change
+            if (
+                key in old_types
+                and key not in types
+                and before.get(key, {}).get(CONF_TYPE) == channel_type
+            ):
+                types[key] = old_types[key]
+
+    if modules:
+        for subentry_type, items in wanted.items():
+            _compare(entry, plan, subentry_type, items)
+    for option, keys in chosen.items():
+        if keys != set(entry.options.get(option, [])):
+            plan.options[option] = sorted(keys, key=_order)
+    if types != old_types:
+        plan.options[CONF_TYPES] = dict(
+            sorted(types.items(), key=lambda i: _order(i[0]))
+        )
+
+    subentries = _planned(entry, plan)
+    # Their devices are replaced or removed
+    own = {data[CONF_CHANNEL] for kind, _, data in subentries if kind in ON_CHANNEL}
+    without_device = (
+        relays
+        | own
+        | {
+            key
+            for key, channel_type in types.items()
+            if channel_type == UNUSED and key not in chosen[CONF_BUTTONS]
+        }
+    )
+    for key in sorted({*old_names, *names} - without_device, key=_order):
+        if old_names.get(key) != names.get(key):
+            plan.names[key] = (old_names.get(key), names.get(key))
+    after = _describe(plan.options, names, subentries)
+    # The others are shown as entries
+    shown = (before.keys() | after.keys()) - relays - own
+    plan.channels = [
+        _difference(key, before.get(key, {}), after.get(key, {}))
+        for key in sorted(shown, key=_order)
+        if before.get(key) != after.get(key)
+    ]
+
+
+def _check_fields(
+    where: str, kind: str, channel_type: str, name: str | None, values: dict[str, Any]
+) -> None:
+    """Check that the type fits to the channel and everything else to the type."""
+    if channel_type not in (allowed := TYPES[kind]):
+        raise TransferError(
+            "file_invalid", where, f"{channel_type} ({', '.join(allowed)})"
+        )
+    fields: tuple[str, ...] = ()
+    if kind == "digital_input":
+        is_button = channel_type == BUTTON
+        fields = (CONF_INVERTED, CONF_DOUBLE_TAP) if is_button else (CONF_INVERTED,)
+    elif channel_type == DIMMER:
+        fields = DIMMER_FIELDS
+    elif channel_type not in PLAIN_TYPES[kind]:
+        fields = READING_FIELDS
+    if wrong := [key for key in values if key not in fields]:
+        raise TransferError(
+            "file_combination",
+            where,
+            ", ".join([f"{CONF_TYPE}: {channel_type}", *wrong]),
+        )
+    needed = DIMMER_FIELDS if channel_type == DIMMER else ()
+    missing = [key for key in needed if key not in values]
+    if name is None and channel_type not in (BUTTON, *PLAIN_TYPES[kind]):
+        missing.insert(0, CONF_NAME)
+    if missing:
+        raise TransferError("file_missing", where, ", ".join(missing))
+    if name is not None and channel_type == UNUSED:
+        raise TransferError("file_name", where)
+
+
+def _difference(key: str, before: dict[str, Any], after: dict[str, Any]) -> str:
+    """Describe the change of a channel."""
+    old, new = before.get(CONF_NAME), after.get(CONF_NAME)
+    text = f"{key} {new or old or ''}".rstrip()
+    if old and old != new:
+        text = f"{key} {old} → {new or '–'}"
+    old_values, values = (
+        {k: v for k, v in item.items() if k != CONF_NAME} for item in (before, after)
+    )
+    if old_values != values:
+        shown = yaml.safe_dump(
+            values, default_flow_style=True, sort_keys=False, width=1000
+        )
+        text += f" ({shown.strip().strip('{}') or '–'})"
+    return text
 
 
 def _check_modules(entry: WagoConfigEntry, modules: dict[int, dict[str, Any]]) -> None:
@@ -478,7 +787,7 @@ def _check_modules(entry: WagoConfigEntry, modules: dict[int, dict[str, Any]]) -
     present = entry.data[CONF_MODULES]
     for index, module in modules.items():
         found = present[index] if index < len(present) else None
-        if module != found:
+        if {key: module[key] for key in (CONF_TYPE, CONF_SIZE)} != found:
             text = [
                 f"{m[CONF_TYPE]} ({m[CONF_SIZE]})" if m else "–"
                 for m in (module, found)
@@ -493,22 +802,6 @@ def _find(entry: WagoConfigEntry, where: str, key: str, *types: type[Channel]) -
             if input_key(module, channel) == key:
                 return channel
     raise TransferError("file_channel", where, key)
-
-
-def _check_options(entry: WagoConfigEntry, options: dict[str, Any]) -> None:
-    """Check the same as the dialog."""
-    for name in (CONF_BUTTONS, CONF_IMMEDIATE, CONF_INVERTED):
-        for key in options.get(name, []):
-            _find(entry, f"{CONF_OPTIONS}: {name}", key, DigitalInput)
-    for key, channel_type in options.get(CONF_TYPES, {}).items():
-        where = f"{CONF_OPTIONS}: {CONF_TYPES}: {key}"
-        kind = kind_of(_find(entry, where, key, *KINDS.values()))
-        if channel_type not in (allowed := PLAIN_TYPES[kind or ""]):
-            raise TransferError(
-                "file_invalid", where, f"{channel_type} ({', '.join(allowed)})"
-            )
-    if problem := check_options(options):
-        raise TransferError(problem[1])
 
 
 def check_options(options: dict[str, Any]) -> tuple[str, str] | None:

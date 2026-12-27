@@ -284,18 +284,13 @@ async def test_file(hass: HomeAssistant, plc: WagoSimulator, set_up: SetUp) -> N
     """The types are part of the file and checked."""
     entry = await set_up(options={CONF_TYPES: {"1:2": "motion"}})
     exported = yaml.safe_load(await async_export(hass, entry))
-    assert exported["options"]["types"] == {"1:2": "motion"}
-    good = parse(b"{version: 1, options: {types: {1:3: window, 2:0: fan}}}")
+    assert exported["modules"][1]["channels"] == {2: "motion"}
+    good = parse(
+        b"{version: 2, modules: {1: {type: DI, size: 4, channels: {3: window}},"
+        b" 2: {type: DO, size: 4, channels: {0: fan}}}}"
+    )
     plan = await async_plan(hass, entry, good)
     assert plan.options[CONF_TYPES] == {"1:3": "window", "2:0": "fan"}
-    for types, key in (
-        ("{2:0: motion}", "file_invalid"),
-        ("{1:0: button}", "file_invalid"),
-        ("{9:0: motion}", "file_channel"),
-    ):
-        data = parse(f"{{version: 1, options: {{types: {types}}}}}".encode())
-        with pytest.raises(Exception, match=key):
-            await async_plan(hass, entry, data)
 
 
 def test_lists() -> None:

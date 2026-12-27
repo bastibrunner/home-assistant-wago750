@@ -71,18 +71,18 @@
       },
       "download": {
         "title": "Download configuration",
-        "description": "{link}Download YAML file{link_end}\n\nIt contains the options, names of the channels, readings, dimmers, shutters, groups and scenes. The content of groups and scenes is only included while DALI is switched on. The link is valid for 30 minutes."
+        "description": "{link}Download YAML file{link_end}\n\nIt contains the channels with their names and types, readings, dimmers, shutters, groups, scenes and settings. The content of groups and scenes is only included while DALI is switched on. The link is valid for 30 minutes."
       },
       "upload": {
         "title": "Upload configuration",
-        "description": "The changes are shown before they are made. Sections missing in the file stay as they are. Entries missing in an existing section are deleted. The address of the controller is not changed.",
+        "description": "The changes are shown before they are made. Sections and modules missing in the file stay as they are. A channel missing in the list of its module is reset. Shutters, groups and scenes missing in their section are deleted. The address of the controller is not changed.",
         "data": {
           "file": "YAML file"
         }
       },
       "confirm": {
         "title": "Apply changes",
-        "description": "**New:** {added}\n\n**Changed:** {changed}\n\n**Deleted:** {removed}\n\n**Changed options:** {options}\n\n**Names of channels:** {names}\n\n**Written to the lamps:** {written}\n\nDeleted groups and scenes are also removed from the lamps. If DALI was off, nothing is written to the lamps; upload the file once more afterwards. The controller reconnects, and moving shutters stop.",
+        "description": "**New:** {added}\n\n**Changed:** {changed}\n\n**Deleted:** {removed}\n\n**Changed options:** {options}\n\n**Changed channels:** {channels}\n\n**Written to the lamps:** {written}\n\nDeleted groups and scenes are also removed from the lamps. If DALI was off, nothing is written to the lamps; upload the file once more afterwards. The controller reconnects, and moving shutters stop.",
         "data": {
           "dali": "Switch on DALI"
         },
@@ -100,13 +100,15 @@
       "not_stored": "Not everything was stored in the lamps: {error}",
       "file_not_yaml": "The file is not valid YAML: {detail}",
       "file_other": "This is not a configuration of this integration",
-      "file_version": "Version {detail} of the file is not supported",
+      "file_version": "Version {detail} of the file is not supported. Please download the configuration again and change it there.",
       "file_invalid": "Invalid value at \"{where}\": {detail}",
       "file_modules": "The file does not match this controller. Module {where} (file / controller): {detail}",
       "file_channel": "{where}: {detail} does not exist or is not suitable",
       "file_used_twice": "{where}: {detail} is used twice",
       "file_combination": "{where}: These values do not fit together: {detail}",
-      "file_name": "{where}: {detail} is not used or already has a name as a reading, dimmer or shutter",
+      "file_name": "{where}: A channel that is not used can not have a name",
+      "file_relay": "{where} belongs to a shutter and must not be listed at its module as well",
+      "file_missing": "{where}: Missing: {detail}",
       "file_lamp": "{where}: Lamp {detail} is not known"
     },
     "abort": {

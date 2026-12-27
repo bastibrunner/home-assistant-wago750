@@ -56,6 +56,7 @@ from .readings import ReadingFlow
 from .shutters import ShutterFlow
 from .stored import GroupFlow, SceneFlow
 from .transfer import (
+    CHANNEL_OPTIONS,
     URL,
     TransferError,
     async_apply,
@@ -296,7 +297,7 @@ class WagoOptionsFlow(OptionsFlow):
             or plan.change
             or plan.remove
             or plan.write
-            or plan.names
+            or plan.channels
             or plan.changed_options
             or plan.title != entry.title
         ):
@@ -308,6 +309,7 @@ class WagoOptionsFlow(OptionsFlow):
         labels = [
             texts.get(f"component.{DOMAIN}.options.step.settings.data.{key}", key)
             for key in plan.changed_options
+            if key not in CHANNEL_OPTIONS
         ]
         renamed = [plan.title] if plan.title != entry.title else []
         placeholders |= {
@@ -317,10 +319,7 @@ class WagoOptionsFlow(OptionsFlow):
                 "changed": renamed + [title for _, title, _ in plan.change],
                 "removed": [subentry.title for subentry in plan.remove],
                 "options": labels,
-                "names": [
-                    f"{old} → {new or '–'}" if old else str(new)
-                    for old, new in plan.names.values()
-                ],
+                "channels": plan.channels,
                 "written": [title for title, _, _ in plan.write],
             }.items()
         }
