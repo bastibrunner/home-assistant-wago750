@@ -1,5 +1,10 @@
 # WAGO 750 für Home Assistant
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/dark_logo.svg">
+  <img src="images/logo.svg" alt="Haus aus vier Klemmenmodulen und die Zahl 750" height="96">
+</picture>
+
 Integration für WAGO-Feldbuskoppler der Serie 750 über Modbus TCP. Sie nutzt die Bibliothek [python-750-plc](https://github.com/bastibrunner/python-750-plc) (`wg750xxx.core`).
 
 | Modul                    | In Home Assistant                                              |
@@ -238,3 +243,5 @@ Home Assistant mit der Integration starten (`config/custom_components/wago750` m
 ## Lizenz
 
 [MIT](LICENSE)
+
+Das Logo ist ein eigener Entwurf. Dies ist ein privates Projekt ohne Verbindung zur WAGO GmbH & Co. KG; WAGO ist eine Marke dieses Unternehmens.
